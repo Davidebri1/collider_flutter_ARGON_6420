@@ -4,7 +4,7 @@ import 'model_pill.dart';
 
 /// The consensus, first line of the ticker. Rewritten by Claude (2026-10-23): a line in the window's list like the model
 /// rows, no box of its own, no words that were not asked for. The score leads its words, coloured red to green by how
-/// many agree; two lines are kept for the words; tapping opens the consensus map.
+/// many agree; the complete message follows across the row's full width; tapping opens the consensus map.
 class ConsensusRow extends StatelessWidget {
   final String agreementRatio;
   final String summary;
@@ -32,20 +32,18 @@ class ConsensusRow extends StatelessWidget {
       child: Container(
         color: const Color(0x00000000),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: SizedBox(
-          height: 30,
-          width: double.infinity,
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                text: agree == null ? '–/–' : score,
-                style: VType.caption(color: ink, weight: FontWeight.w700).copyWith(fontSize: 11, height: 15 / 11),
-              ),
-              if (summary.isNotEmpty) TextSpan(text: '   $summary', style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary)),
-            ]),
-            maxLines: 2,
-            overflow: TextOverflow.fade,
-          ),
+        child: Text.rich(
+          TextSpan(children: [
+            TextSpan(
+              text: agree == null ? '–/–' : score,
+              style: VType.caption(color: ink, weight: FontWeight.w700).copyWith(fontSize: 11, height: 15 / 11),
+            ),
+            if (summary.isNotEmpty) TextSpan(text: '   $summary', style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary)),
+          ]),
+          // The complete message across the row's whole width: the preview must
+          // let you read the consensus before deciding to open it.
+          softWrap: true,
+          overflow: null,
         ),
       ),
     );

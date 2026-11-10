@@ -1346,8 +1346,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                                         const SizedBox(height: 2),
                                                         Text(
                                                           _consensusSummary,
-                                                          maxLines: 4,
-                                                          overflow: TextOverflow.ellipsis,
+                                                          // Complete, per David: the preview must show the whole message.
+                                                          softWrap: true,
+                                                          overflow: null,
                                                           style: VType.body(color: VColors.textSecondary),
                                                         ),
                                                       ],

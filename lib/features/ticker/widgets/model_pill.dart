@@ -97,22 +97,13 @@ class _ModelPillState extends State<ModelPill> {
             ]),
             if (hasSummary) ...[
               const SizedBox(height: 2),
-              // Two lines kept for the summary; the open row shows it whole.
-              AnimatedSize(
-                duration: VMotion.base,
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  height: widget.isExpanded && item.summary.isNotEmpty ? null : 30,
-                  width: double.infinity,
-                  child: waiting && item.summary.isEmpty
-                      ? const _SkeletonLines()
-                      : Text(item.summary,
-                          maxLines: widget.isExpanded ? null : 2,
-                          overflow: widget.isExpanded ? null : TextOverflow.fade,
-                          style: VOneLine.rowStyle.copyWith(color: VColors.textSecondary)),
-                ),
-              ),
+              // The complete summary, every word: comparing across models is the
+              // point of the ticker, so nothing here is cut off or faded out.
+              if (waiting && item.summary.isEmpty) const _SkeletonLines()
+              else Text(item.summary,
+                  softWrap: true,
+                  overflow: null,
+                  style: VOneLine.rowStyle.copyWith(color: VColors.textSecondary)),
             ],
             if (active && item.mediaUrls != null && item.mediaUrls!.isNotEmpty) ...[
               const SizedBox(height: VSpace.xs),
