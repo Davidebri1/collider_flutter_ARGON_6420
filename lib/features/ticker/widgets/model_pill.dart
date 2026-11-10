@@ -23,6 +23,11 @@ class ModelPill extends StatefulWidget {
   /// itself stays a row (no inline expansion).
   final bool highlight;
 
+  /// This model's agreeing cluster's colour, or null when the model stands
+  /// outside the consensus. A coloured dot leads the name and the name takes
+  /// the colour; rows without one stay neutral.
+  final Color? accent;
+
   const ModelPill({
     super.key,
     required this.item,
@@ -32,10 +37,20 @@ class ModelPill extends StatefulWidget {
     this.compact = false,
     this.isActive = true,
     this.highlight = false,
+    this.accent,
   });
 
   /// The lit row's corners: the window's corner less the window's inner margin, so the two curves run together.
   static const double radius = VRadius.card - VSpace.xs;
+
+  /// One colour per agreeing cluster, in the order the consensus reports them.
+  /// Tuned to read on dark glass without turning the ticker into a rainbow:
+  /// every hue sits near the same tone and lightness.
+  static const List<Color> accents = [
+    Color(0xFF63D6B2), Color(0xFFE8B36A), Color(0xFF9FB6FF), Color(0xFFE897C4),
+    Color(0xFFC4E07A), Color(0xFF7ADCE8), Color(0xFFD6A8FF), Color(0xFFFFC08A),
+    Color(0xFF9BE8C0), Color(0xFFC0CBFF),
+  ];
 
   @override
   State<ModelPill> createState() => _ModelPillState();
@@ -47,7 +62,9 @@ class _ModelPillState extends State<ModelPill> {
     final item = widget.item;
     final active = widget.isActive;
     final waiting = active && item.isStreaming;
-    final name = VType.caption(color: active ? VColors.textPrimary : VColors.textTertiary, weight: FontWeight.w600)
+    final accent = widget.accent;
+    final name = VType.caption(
+            color: accent ?? (active ? VColors.textPrimary : VColors.textTertiary), weight: FontWeight.w600)
         .copyWith(fontSize: 11, height: 14 / 11);
     final time = VType.caption(color: VColors.textTertiary, weight: FontWeight.w500).copyWith(fontSize: 11, height: 14 / 11);
     final hasSummary = active && (item.summary.isNotEmpty || waiting);
@@ -67,6 +84,14 @@ class _ModelPillState extends State<ModelPill> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
+              if (accent != null) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  margin: const EdgeInsets.only(right: 7),
+                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                ),
+              ],
               Expanded(child: Text(item.modelDef.label, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: name)),
               if (active && !waiting && !widget.compact && item.relativeTime.isNotEmpty) Text(item.relativeTime, style: time),
             ]),

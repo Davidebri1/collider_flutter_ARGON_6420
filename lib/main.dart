@@ -140,6 +140,11 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   String _consensusSummary = '';
   bool _isConsensusGenerating = false;
 
+  /// Who agrees with whom, straight from the job's consensus: one list per
+  /// agreeing cluster, model ids inside. Rows take their cluster's colour from
+  /// it and the ticker auto-groups by it, so the agreement reads at a glance.
+  List<List<String>> _consensusGroups = const [];
+
   AskMode _mode = AskMode.chat;
   bool _incognito = false;
   bool _autosave = true;
@@ -413,6 +418,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     _isConsensusGenerating = !j.done;
     _consensusRatio = c.status == 'done' && c.score.isNotEmpty ? c.score : 'Consensus';
     _consensusSummary = c.line.isNotEmpty || !_lineFailed.contains(j.id) ? c.line : c.summary;
+    _consensusGroups = c.status == 'done' ? c.groups : const [];
     if (j.done && _needsLines(j)) _ensureLines(j);
   }
 
@@ -625,6 +631,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       _tickerItems = [];
       _consensusRatio = 'Consensus';
       _consensusSummary = '';
+      _consensusGroups = const [];
       _isConsensusGenerating = false;
       _isComposerSummoned = true;
     });
@@ -793,6 +800,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       _isConsensusGenerating = true;
       _consensusRatio = 'Consensus';
       _consensusSummary = '';
+      _consensusGroups = const [];
       _tickerItems = [
         for (final id in models)
           TickerItem(
@@ -831,6 +839,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       setState(() {
         _isConsensusGenerating = false;
         _consensusSummary = '';
+        _consensusGroups = const [];
         _tickerItems = [for (final t in _tickerItems) t.copyWith(isStreaming: false, summary: '')];
       });
     } finally {
@@ -1090,6 +1099,27 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       for (final id in _selectedModelIds)
         if (roster.where((m) => m.id == id).firstOrNull case final d?) rowFor(d),
     ];
+    // Auto-group by the consensus: agreeing clusters rise together in their
+    // group's order, models outside the consensus keep their place below.
+    int groupIndexOf(String id) {
+      for (var i = 0; i < _consensusGroups.length; i++) {
+        if (_consensusGroups[i].contains(id)) return i;
+      }
+      return -1;
+    }
+
+    final orderByGroup = <String, int>{for (var i = 0; i < activePills.length; i++) activePills[i].modelDef.id: i};
+    final grouped = activePills.asMap().entries.where((e) => groupIndexOf(e.value.modelDef.id) >= 0).toList()
+      ..sort((a, b) {
+        final g = groupIndexOf(a.value.modelDef.id).compareTo(groupIndexOf(b.value.modelDef.id));
+        return g != 0 ? g : orderByGroup[a.value.modelDef.id]!.compareTo(orderByGroup[b.value.modelDef.id]!);
+      });
+    final ungrouped = activePills.where((p) => groupIndexOf(p.modelDef.id) < 0).toList();
+    final sortedPills = [...grouped.map((e) => e.value), ...ungrouped];
+    Color? accentOf(TickerItem p) {
+      final gi = groupIndexOf(p.modelDef.id);
+      return gi < 0 || gi >= ModelPill.accents.length ? null : ModelPill.accents[gi];
+    }
     final idlePills = [for (final m in roster) if (!_selectedModelIds.contains(m.id)) rowFor(m)];
 
     final media = _activeCategory == ModelCategory.image;
@@ -1142,7 +1172,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final p in activePills)
+                  for (final p in sortedPills)
                     ModelPill(
                       key: p.modelDef.id == openId ? _openKey : ValueKey('on-${p.modelDef.id}'),
                       item: p,
@@ -1151,6 +1181,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                       // row itself stays a row and only lights up when open.
                       isExpanded: false,
                       highlight: p.modelDef.id == openId,
+                      accent: accentOf(p),
                       compact: false,
                       onToggleExpand: () => _choosing ? _toggleModel(p.modelDef.id) : _onTogglePill(p.modelDef.id),
                     ),
