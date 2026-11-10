@@ -19,6 +19,10 @@ class ModelPill extends StatefulWidget {
   /// Selected: questions go to this model.
   final bool isActive;
 
+  /// The row whose conversation is slid out above the ticker: lit, but the row
+  /// itself stays a row (no inline expansion).
+  final bool highlight;
+
   const ModelPill({
     super.key,
     required this.item,
@@ -27,6 +31,7 @@ class ModelPill extends StatefulWidget {
     this.elevation = 0,
     this.compact = false,
     this.isActive = true,
+    this.highlight = false,
   });
 
   /// The lit row's corners: the window's corner less the window's inner margin, so the two curves run together.
@@ -54,7 +59,7 @@ class _ModelPillState extends State<ModelPill> {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: widget.isExpanded ? const Color(0x24FFFFFF) : const Color(0x00FFFFFF),
+          color: (widget.isExpanded || widget.highlight) ? const Color(0x24FFFFFF) : const Color(0x00FFFFFF),
           borderRadius: BorderRadius.circular(ModelPill.radius),
         ),
         child: Column(

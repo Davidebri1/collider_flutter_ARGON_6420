@@ -433,15 +433,6 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                                   children: [
                                     _coverFlow(isMobile, size.width - (isMobile ? 56 : 0), coverH: coverH, compactH: compactH),
                                     if (t != null) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        t.name,
-                                        textAlign: TextAlign.center,
-                                        style: VType.title2(color: Colors.white).copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          shadows: const [Shadow(color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 2))],
-                                        ),
-                                      ),
                                       if (t.tracks.isNotEmpty) ...[
                                         const SizedBox(height: 4),
                                         _tracks(t, compactH: true),
@@ -584,6 +575,26 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                     ),
                   ),
                 ),
+                if (isCurrent)
+                  // The name is printed on the artwork, bottom-left — not a
+                  // caption sitting under it.
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 8,
+                    child: IgnorePointer(
+                      child: Text(
+                        t.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: VType.title2(color: Colors.white, weight: FontWeight.w600).copyWith(
+                          fontSize: 14.5,
+                          letterSpacing: -0.2,
+                          shadows: const [Shadow(color: Color(0xB3000000), blurRadius: 10, offset: Offset(0, 1))],
+                        ),
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: cardH,
                   left: 0,

@@ -220,7 +220,8 @@ class _WallpaperDrawerState extends State<WallpaperDrawer> {
                                           child: Text(
                                             theme.name,
                                             textAlign: TextAlign.center,
-                                            style: GoogleFonts.instrumentSans(
+                                            style: TextStyle(
+                                              fontFamily: 'Fraunces',
                                               fontSize: 11,
                                               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                               color: Colors.white,
@@ -251,7 +252,7 @@ class _WallpaperDrawerState extends State<WallpaperDrawer> {
                               ),
                               child: Text(
                                 "Done",
-                                style: GoogleFonts.instrumentSans(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
+                                style: TextStyle(fontFamily: 'Fraunces', fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
                               ),
                             ),
                           ),

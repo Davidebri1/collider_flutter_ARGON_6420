@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'core/vision/vision_kit.dart';
 import 'core/api/collider_api.dart';
@@ -81,7 +80,7 @@ class ColliderApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: const Color(0xFF07080B),
-        textTheme: ThemeData.dark().textTheme.apply(fontFamily: GoogleFonts.instrumentSans().fontFamily),
+        textTheme: ThemeData.dark().textTheme.apply(fontFamily: 'Source Serif 4'),
       ),
       builder: (context, child) =>
           MaterialUiCompatibilityBridge(child: DefaultAssetBundle(bundle: ThemeMediaAssetBundle.instance, child: child!)),
@@ -1066,8 +1065,6 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     );
   }
 
-  bool _isPillActive(TickerItem it) => _selectedModelIds.contains(it.modelDef.id);
-
   /// The arrow under the model rows is open: the models not selected show, and a tap selects or removes a model.
   bool _choosing = false;
 
@@ -1102,7 +1099,6 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     final TickerItem? openItem = activePills.where((p) => p.modelDef.id == openId).firstOrNull;
     final sideBySide = openItem != null && !media;
     final railVisible = _railVisible && !(isMobile && sideBySide);
-    final screenW = MediaQuery.sizeOf(context).width;
 
     final Widget conversation = openItem == null
         ? const SizedBox.shrink()
@@ -1151,8 +1147,11 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                       key: p.modelDef.id == openId ? _openKey : ValueKey('on-${p.modelDef.id}'),
                       item: p,
                       isActive: true,
-                      isExpanded: !_choosing && p.modelDef.id == openId,
-                      compact: openItem != null,
+                      // The model's conversation slides out above the ticker; the
+                      // row itself stays a row and only lights up when open.
+                      isExpanded: false,
+                      highlight: p.modelDef.id == openId,
+                      compact: false,
                       onToggleExpand: () => _choosing ? _toggleModel(p.modelDef.id) : _onTogglePill(p.modelDef.id),
                     ),
                   if (_choosing)
@@ -1162,7 +1161,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         item: p,
                         isActive: false,
                         isExpanded: false,
-                        compact: openItem != null,
+                        highlight: false,
+                        compact: false,
                         onToggleExpand: () => _toggleModel(p.modelDef.id),
                       ),
                 ],
@@ -1269,23 +1269,81 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // The expanded conversation: a physical slide-out from
+                            // the ticker's top edge, closed as easily as it opened
+                            // (tap the pill again, or the X in its header).
+                            AnimatedSwitcher(
+                              duration: VMotion.base,
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeOutCubic.flipped,
+                              transitionBuilder: (child, anim) => SlideTransition(
+                                position: Tween<Offset>(begin: const Offset(0, 0.28), end: Offset.zero).animate(anim),
+                                child: FadeTransition(opacity: anim, child: child),
+                              ),
+                              child: !media && openItem != null
+                                  ? Padding(
+                                      key: ValueKey('slide-${openItem.modelDef.id}'),
+                                      padding: EdgeInsets.only(left: isMobile ? 76 : 0),
+                                      child: Center(
+                                        child: Container(
+                                          constraints: BoxConstraints(
+                                            maxWidth: isMobile ? 316.0 : 460.0,
+                                            maxHeight: (MediaQuery.of(context).size.height * 0.40).clamp(240.0, 480.0),
+                                          ),
+                                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                                          child: VGlass(
+                                            radius: VRadius.card,
+                                            material: VMaterial.resting,
+                                            padding: const EdgeInsets.all(VSpace.xs),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              children: [
+                                                // The consensus summary, expanded in full across the top.
+                                                Padding(
+                                                  padding: const EdgeInsets.fromLTRB(6, 2, 6, 4),
+                                                  child: Column(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        _consensusRatio,
+                                                        style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w700)
+                                                            .copyWith(fontSize: 10.5, height: 14 / 10.5),
+                                                      ),
+                                                      if (_consensusSummary.trim().isNotEmpty) ...[
+                                                        const SizedBox(height: 2),
+                                                        Text(
+                                                          _consensusSummary,
+                                                          maxLines: 4,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: VType.body(color: VColors.textSecondary),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                                ),
+                                                const TickerDivider(),
+                                                Flexible(child: conversation),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(key: ValueKey('slide-none')),
+                            ),
                             Padding(
-                              padding: EdgeInsets.only(left: isMobile && !media && !sideBySide ? 76 : 0),
+                              padding: EdgeInsets.only(left: isMobile && !media ? 76 : 0),
                               child: Center(
                                 child: Container(
                                   constraints: BoxConstraints(
-                                    maxWidth: sideBySide
-                                        ? (isMobile ? screenW - 20 : (screenW - 220).clamp(480.0, 872.0))
-                                        : isMobile
-                                            ? (media ? 360.0 : 300.0)
-                                            : (media ? 780.0 : 480.0),
-                                    // Sized to comfortably display Consensus + at least 3-4 2-line model responses at once
-                                    maxHeight: (MediaQuery.of(context).size.height *
-                                            (sideBySide || (media && _mediaExpanded) ? 0.54 : 0.46))
-                                        .clamp(310.0, 450.0),
+                                    maxWidth: isMobile ? (media ? 320.0 : 240.0) : (media ? 720.0 : 420.0),
+                                    // The ticker never rises past 40% of the screen; the
+                                    // model list scrolls inside what fits.
+                                    maxHeight: (MediaQuery.of(context).size.height * 0.40).clamp(240.0, 480.0),
                                   ),
-                                  height: sideBySide ? MediaQuery.of(context).size.height * 0.52 : null,
-                                  margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 12 : 24)),
+                                  margin: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 24),
                                   child: VGlass(
                                     radius: VRadius.card,
                                     material: VMaterial.resting,
@@ -1301,24 +1359,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                             onRemix: (ref) => _toImageChat(reference: ref),
                                             refresh: _mediaRefresh,
                                           )
-                                        : sideBySide
-                                            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                                SizedBox(width: isMobile ? 136 : 300, child: Align(alignment: Alignment.topCenter, child: rows)),
-                                                Container(
-                                                  width: 1,
-                                                  margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 18),
-                                                  decoration: const BoxDecoration(
-                                                    gradient: LinearGradient(
-                                                      begin: Alignment.topCenter,
-                                                      end: Alignment.bottomCenter,
-                                                      colors: [Color(0x00FFFFFF), Color(0x24FFFFFF), Color(0x24FFFFFF), Color(0x00FFFFFF)],
-                                                      stops: [0, 0.15, 0.85, 1],
-                                                    ),
-                                                  ),
-                                                ),
-                                                Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 2), child: conversation)),
-                                              ])
-                                            : rows,
+                                        : rows,
                                   ),
                                 ),
                               ),

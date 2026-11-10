@@ -1,7 +1,6 @@
 import '../../core/drafts.dart';
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../models/model_def.dart';
 
 class TuckedGlobalComposer extends StatefulWidget {
@@ -109,7 +108,8 @@ class _TuckedGlobalComposerState extends State<TuckedGlobalComposer> {
                       children: [
                         Text(
                           "Target Models:",
-                          style: GoogleFonts.instrumentSans(
+                          style: TextStyle(
+                            fontFamily: 'Fraunces',
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                             color: Colors.white.withOpacity(0.60),
@@ -127,7 +127,8 @@ class _TuckedGlobalComposerState extends State<TuckedGlobalComposer> {
                                   child: FilterChip(
                                     selected: isSelected,
                                     label: Text(m.short),
-                                    labelStyle: GoogleFonts.instrumentSans(
+                                    labelStyle: TextStyle(
+                                      fontFamily: 'Fraunces',
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: isSelected ? Colors.white : Colors.white60,
@@ -170,10 +171,10 @@ class _TuckedGlobalComposerState extends State<TuckedGlobalComposer> {
                               autofocus: true,
                               maxLines: null,
                               keyboardType: TextInputType.multiline,
-                              style: GoogleFonts.instrumentSans(fontSize: 11, color: Colors.white),
+                              style: TextStyle(fontFamily: 'Source Serif 4', fontSize: 11, color: Colors.white),
                               decoration: InputDecoration(
                                 hintText: "Send prompt to active models...",
-                                hintStyle: GoogleFonts.instrumentSans(fontSize: 11, color: Colors.white38),
+                                hintStyle: TextStyle(fontFamily: 'Source Serif 4', fontSize: 11, color: Colors.white38),
                                 border: InputBorder.none,
                                 isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(vertical: 4),

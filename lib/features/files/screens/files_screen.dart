@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' as math;
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/audio/generated_songs.dart';
@@ -28,7 +27,7 @@ class _N {
   static const hint = VColors.textTertiary;
 
   static TextStyle text(double size, FontWeight w, Color c, {double? height}) =>
-      GoogleFonts.inter(fontSize: size, fontWeight: w, color: c, height: height, decoration: TextDecoration.none);
+      TextStyle(fontFamily: 'Source Serif 4', fontSize: size, fontWeight: w, color: c, height: height, decoration: TextDecoration.none);
 }
 
 class _Source {

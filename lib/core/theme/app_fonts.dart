@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:ui' as ui show FontFeature, Shadow;
 
-/// Shared typography bridge for Instrument Sans, Cormorant Garamond, and Inter.
+/// Shared typography bridge for Fraunces (labels/headers), Source Serif 4 (body) and Cormorant Garamond (display).
 class AppFonts {
   AppFonts._();
 
@@ -28,7 +28,10 @@ class AppFonts {
     String? debugLabel,
     Locale? locale,
   }) {
-    return GoogleFonts.instrumentSans(
+    // The app-wide font law (user 2026-11-09): Fraunces carries every header,
+    // title and label — this bridge's callers are all labels and controls.
+    return TextStyle(
+      fontFamily: 'Fraunces',
       color: color,
       backgroundColor: backgroundColor,
       fontSize: fontSize,
@@ -120,7 +123,8 @@ class AppFonts {
     String? debugLabel,
     Locale? locale,
   }) {
-    return GoogleFonts.inter(
+    return TextStyle(
+      fontFamily: 'Source Serif 4',
       color: color,
       backgroundColor: backgroundColor,
       fontSize: fontSize,
@@ -145,6 +149,6 @@ class AppFonts {
   }
 
   static TextTheme instrumentSansTextTheme([TextTheme? base]) {
-    return GoogleFonts.instrumentSansTextTheme(base ?? ThemeData.dark().textTheme);
+    return (base ?? ThemeData.dark().textTheme).apply(fontFamily: 'Source Serif 4');
   }
 }
