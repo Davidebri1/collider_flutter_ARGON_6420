@@ -1379,7 +1379,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 82,
+                          bottom: 112,
                           child: Center(
                             child: AnimatedSize(
                                 duration: const Duration(milliseconds: 240),
