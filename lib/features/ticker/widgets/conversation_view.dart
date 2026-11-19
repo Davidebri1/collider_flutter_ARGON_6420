@@ -165,7 +165,12 @@ class _ConversationViewState extends State<ConversationView> {
     ];
     // The model is writing and nothing of its answer has arrived yet: its bubble shows that it is drafting.
     final drafting = item.isStreaming && (item.conversation.isEmpty || item.conversation.last.sender == 'user');
-    return Column(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final maxOptsH = box.hasBoundedHeight && box.maxHeight.isFinite
+            ? (box.maxHeight - 86.0).clamp(64.0, 128.0)
+            : 128.0;
+        return Column(
       mainAxisSize: widget.fill ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -259,6 +264,7 @@ class _ConversationViewState extends State<ConversationView> {
         FloatingPrompt(
           draftId: 'reply:${item.modelDef.id}',
           embedded: true,
+          maxOptionsHeight: maxOptsH,
           hintText: 'Enter message',
           busy: item.isStreaming,
           mode: _replyMode,
@@ -273,6 +279,8 @@ class _ConversationViewState extends State<ConversationView> {
           },
         ),
       ],
+    );
+      },
     );
   }
 }

@@ -21,6 +21,7 @@ class FloatingPrompt extends StatefulWidget {
   /// so the exact same Composer (+ Options, Modes, Attach, Voice, Private, Chips)
   /// fits natively inside panels like ConversationView, HistoryPane, and Discover.
   final bool embedded;
+  final double? maxOptionsHeight;
 
   final String hintText;
   final bool summoned;
@@ -43,6 +44,7 @@ class FloatingPrompt extends StatefulWidget {
     super.key,
     this.draftId = 'composer',
     this.embedded = false,
+    this.maxOptionsHeight,
     this.hintText = 'Enter message',
     this.summoned = true,
     required this.mode,
@@ -311,7 +313,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
   Widget _optionRows({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
-    final rowH = embedded ? 24.0 : 28.0;
+    final rowH = embedded ? 19.5 : 28.0;
     final col = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -357,16 +359,16 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
     if (embedded) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        constraints: const BoxConstraints(maxHeight: 170),
+        margin: const EdgeInsets.only(bottom: 4),
+        constraints: BoxConstraints(maxHeight: widget.maxOptionsHeight ?? 132),
         decoration: BoxDecoration(
           color: const Color(0x38000000),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0x24FFFFFF), width: 0.6),
         ),
         child: SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(3),
           child: col,
         ),
       );
@@ -389,22 +391,29 @@ class _Option extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = height < 22;
     return VPress(
       onTap: onTap,
       child: AnimatedContainer(
         duration: VMotion.fast,
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
         decoration: BoxDecoration(
           color: on ? const Color(0x24FFFFFF) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(compact ? 8 : 10),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 15, color: vHueFor(icon) ?? (on ? VColors.textPrimary : VColors.textSecondary)),
-            const SizedBox(width: 9),
-            Expanded(child: Text(label, maxLines: 1, style: VType.callout(weight: FontWeight.w500))),
-            if (on) const Icon(Icons.check_rounded, size: 15, color: VColors.textPrimary),
+            Icon(icon, size: compact ? 13 : 15, color: vHueFor(icon) ?? (on ? VColors.textPrimary : VColors.textSecondary)),
+            SizedBox(width: compact ? 7 : 9),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                style: compact ? VType.callout(weight: FontWeight.w500).copyWith(fontSize: 10.5, height: 1.2) : VType.callout(weight: FontWeight.w500),
+              ),
+            ),
+            if (on) Icon(Icons.check_rounded, size: compact ? 13 : 15, color: VColors.textPrimary),
           ],
         ),
       ),
