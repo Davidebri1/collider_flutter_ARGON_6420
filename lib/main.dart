@@ -1193,7 +1193,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             ? (isMobile ? availW.clamp(260.0, 340.0) : (screenW - (railVisible ? 164.0 : 56.0)).clamp(320.0, 740.0))
             : availW.clamp(260.0, 380.0));
     final leftColW = (tickerW * 0.44).clamp(132.0, 240.0);
-    final tickerH = (screenH * (media && _mediaExpanded ? 0.36 : 0.34)).clamp(220.0, 290.0);
+    final tickerH = (screenH * (media && _mediaExpanded ? 0.34 : 0.32)).clamp(216.0, 276.0);
 
     final Widget conversation = AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
@@ -1379,7 +1379,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: 56,
+                          bottom: 82,
                           child: Center(
                             child: AnimatedSize(
                                 duration: const Duration(milliseconds: 240),
