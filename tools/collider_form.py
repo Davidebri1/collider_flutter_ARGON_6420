@@ -14,6 +14,7 @@ FORM = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Collider — Preferences &amp; Configuration</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>
 :root {
   color-scheme: dark light;
@@ -210,15 +211,16 @@ body {
 }
 .pref-row {
   display: grid;
-  grid-template-columns: minmax(190px, 38%) 1fr;
+  grid-template-columns: minmax(180px, 36%) minmax(0, 1fr);
   gap: 14px;
   align-items: center;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
 }
+.pref-row > * { min-width: 0; }
 .pref-row:last-child { border-bottom: 0; }
 .pref-row.stack {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -286,7 +288,7 @@ select.f, input.f, textarea.f {
   font: 12.5px/1.35 inherit;
   outline: none;
 }
-select.f { flex: 1; min-width: 0; cursor: pointer; }
+select.f { flex: 1; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 input.f { flex: 1; min-width: 0; }
 textarea.f {
   width: 100%;

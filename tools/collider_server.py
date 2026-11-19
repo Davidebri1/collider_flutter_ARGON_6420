@@ -1652,6 +1652,11 @@ class Handler(SimpleHTTPRequestHandler):
         if not ok:
             return self._send(403, "text/plain", b"")
         p = self.path.split("?")[0]
+        if p == "/favicon.ico":
+            fav = os.path.join(WEB, "favicon.png")
+            if os.path.isfile(fav):
+                return self._send(200, "image/png", open(fav, "rb").read())
+            return self._send(204, "image/x-icon", b"")
         if p == "/api/phone":
             if not self._local() or not TUNNEL:
                 return self._json({"link": "", "qr": ""})
@@ -1855,6 +1860,26 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"id": start_reply(self._body())["id"]})
             if p == "/api/reply":
                 return self._json(reply(self._body()))
+            if p == "/api/lines":
+                b = self._body()
+                jid = (b.get("id") or "").strip()
+                job = JOBS.get(jid) or next((x for x in load_history() if x.get("id") == jid), None)
+                if not job:
+                    return self._json({"error": "not found"}, 404)
+                out = dict(job)
+                out["results"] = {}
+                for mid, r in (job.get("results") or {}).items():
+                    rr = dict(r)
+                    if rr.get("status") == "done" and rr.get("text") and not (rr.get("line") or "").strip():
+                        rr["line"] = clean_line(self_essence_fallback(rr["text"]))
+                    out["results"][mid] = rr
+                cons = dict(job.get("consensus") or {})
+                if cons.get("summary") and not (cons.get("line") or "").strip():
+                    cons["line"] = cons["summary"]
+                if cons.get("score") and not cons.get("status"):
+                    cons["status"] = "done"
+                out["consensus"] = cons
+                return self._json(out)
             if p == "/api/page":
                 return self._page("POST")
             if p == "/api/fetch":
