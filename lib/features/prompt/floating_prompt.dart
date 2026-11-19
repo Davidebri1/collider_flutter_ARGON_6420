@@ -1,5 +1,6 @@
 // Collider composer — shared across Home, ConversationView, HistoryPane, and Discover with isolated Drafts IDs.
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/api/collider_api.dart';
 import '../../core/drafts.dart';
@@ -73,6 +74,9 @@ class _FloatingPromptState extends State<FloatingPrompt> {
   final FocusNode _focus = FocusNode();
   late List<String> _files = Drafts.files(widget.draftId);
   bool _options = false;
+  final OverlayPortalController _trayCtrl = OverlayPortalController();
+  final LayerLink _plusLink = LayerLink();
+  final Object _trayGroup = Object();
   ValueNotifier<String?>? _attachListenable;
 
   @override
@@ -80,6 +84,28 @@ class _FloatingPromptState extends State<FloatingPrompt> {
     super.initState();
     _attachListenable = (FloatingPrompt._attachById[widget.draftId] ??= ValueNotifier<String?>(null))
       ..addListener(_attached);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  bool _onKey(KeyEvent e) {
+    if (_options && e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+      _setOptions(false);
+      return true;
+    }
+    return false;
+  }
+
+  void _setOptions(bool open) {
+    if (!mounted) return;
+    if (_options == open) return;
+    setState(() => _options = open);
+    if (!widget.embedded) {
+      if (open) {
+        _trayCtrl.show();
+      } else {
+        _trayCtrl.hide();
+      }
+    }
   }
 
   void _attached() {
@@ -100,17 +126,22 @@ class _FloatingPromptState extends State<FloatingPrompt> {
       _ctrl = Drafts.text(widget.draftId);
       _files = Drafts.files(widget.draftId);
       _options = false;
+      _trayCtrl.hide();
       _attachListenable = (FloatingPrompt._attachById[widget.draftId] ??= ValueNotifier<String?>(null))
         ..addListener(_attached);
     }
     if (!widget.embedded && widget.summoned && !old.summoned) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     }
-    if (!widget.summoned && old.summoned) _options = false;
+    if (!widget.summoned && old.summoned) {
+      _options = false;
+      _trayCtrl.hide();
+    }
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _attachListenable?.removeListener(_attached);
     _focus.dispose();
     super.dispose();
@@ -121,11 +152,11 @@ class _FloatingPromptState extends State<FloatingPrompt> {
     if ((text.isEmpty && _files.isEmpty) || widget.busy) return;
     widget.onSubmitPrompt(text, List.of(_files));
     Drafts.sent(widget.draftId);
-    setState(() => _options = false);
+    _setOptions(false);
   }
 
   Future<void> _attach() async {
-    setState(() => _options = false);
+    _setOptions(false);
     try {
       final r = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
       if (r == null) return;
@@ -149,21 +180,16 @@ class _FloatingPromptState extends State<FloatingPrompt> {
         if (v > 200 && widget.summoned) widget.onTuck();
         if (v < -200 && !widget.summoned) widget.onSummon();
       },
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.bottomCenter,
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 240),
-          reverseDuration: const Duration(milliseconds: 200),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, a) => FadeTransition(
-            opacity: a,
-            child: SlideTransition(position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a), child: child),
-          ),
-          child: widget.summoned ? _open(embedded: false) : _tucked(),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        reverseDuration: const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: child),
         ),
+        child: widget.summoned ? _open(embedded: false) : _tucked(),
       ),
     );
   }
@@ -173,14 +199,20 @@ class _FloatingPromptState extends State<FloatingPrompt> {
       key: const ValueKey('tucked'),
       onTap: widget.onSummon,
       tooltip: 'Compose',
-      child: const SizedBox(
-        width: 72,
-        height: 22,
-        child: Icon(
-          Icons.keyboard_arrow_up_rounded,
-          size: 22,
-          color: Color(0xD9FFFFFF),
-          shadows: [Shadow(color: Color(0x99000000), blurRadius: 8)],
+      child: VGlass(
+        radius: 16,
+        material: VMaterial.resting,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.keyboard_arrow_up_rounded, size: 15, color: VColors.textSecondary),
+            const SizedBox(width: 5),
+            Text(
+              'Ask…',
+              style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w500).copyWith(fontSize: 11),
+            ),
+          ],
         ),
       ),
     );
@@ -225,13 +257,14 @@ class _FloatingPromptState extends State<FloatingPrompt> {
               ),
             ),
           ),
-        AnimatedSize(
-          duration: VMotion.base,
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.bottomCenter,
-          child: _options ? _optionRows(embedded: embedded) : const SizedBox(width: double.infinity),
-        ),
-        if (!_options && chosen.isNotEmpty)
+        if (embedded)
+          AnimatedSize(
+            duration: VMotion.base,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: _options ? _optionRows(embedded: true) : const SizedBox(width: double.infinity),
+          ),
+        if ((embedded ? !_options : true) && chosen.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 5),
             child: Wrap(spacing: 5, runSpacing: 5, children: chosen),
@@ -240,13 +273,55 @@ class _FloatingPromptState extends State<FloatingPrompt> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            VCircleButton(
-              icon: _options ? Icons.close_rounded : Icons.add_rounded,
-              size: embedded ? 28 : 30,
-              selected: true,
-              tooltip: 'Options',
-              onTap: () => setState(() => _options = !_options),
-            ),
+            if (embedded)
+              VCircleButton(
+                icon: _options ? Icons.close_rounded : Icons.add_rounded,
+                size: 28,
+                selected: true,
+                tooltip: 'Options',
+                onTap: () => _setOptions(!_options),
+              )
+            else
+              OverlayPortal(
+                controller: _trayCtrl,
+                overlayChildBuilder: (_) => Positioned(
+                  left: 0,
+                  top: 0,
+                  child: CompositedTransformFollower(
+                    link: _plusLink,
+                    showWhenUnlinked: false,
+                    targetAnchor: Alignment.topLeft,
+                    followerAnchor: Alignment.bottomLeft,
+                    offset: const Offset(0, -10),
+                    child: TapRegion(
+                      groupId: _trayGroup,
+                      onTapOutside: (_) => _setOptions(false),
+                      child: SizedBox(
+                        width: 192,
+                        child: VGlass(
+                          radius: 16,
+                          material: VMaterial.elevated,
+                          padding: const EdgeInsets.all(4),
+                          child: _optionRows(embedded: false),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: CompositedTransformTarget(
+                  link: _plusLink,
+                  child: TapRegion(
+                    groupId: _trayGroup,
+                    child: VCircleButton(
+                      icon: _options ? Icons.close_rounded : Icons.add_rounded,
+                      size: 30,
+                      selected: true,
+                      tooltip: 'Options',
+                      onTap: () => _setOptions(!_options),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(width: 6),
             Expanded(
               child: VRecessed(
@@ -313,7 +388,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
   Widget _optionRows({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
-    final rowH = embedded ? 19.5 : 28.0;
+    final rowH = embedded ? 19.5 : 23.0;
     final col = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -323,7 +398,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
             label: 'New Conversation',
             height: rowH,
             onTap: () {
-              setState(() => _options = false);
+              _setOptions(false);
               widget.onNewConversation?.call();
             },
           ),
@@ -343,7 +418,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
             height: rowH,
             on: widget.voice != null,
             onTap: () {
-              setState(() => _options = false);
+              _setOptions(false);
               widget.onVoiceChat!(widget.voice == null);
             },
           ),
@@ -374,10 +449,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: col,
-    );
+    return col;
   }
 }
 

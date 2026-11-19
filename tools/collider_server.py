@@ -285,11 +285,11 @@ MODEL_CATALOG = [
     {"model_id": "nvidia/nemotron-3-nano-30b-a3b", "display_name": "Nemotron 3 Nano 30B", "ticker_badge": "NN30", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#10B981", "consequence": "Nemotron 3 Nano 30B A3B fast reasoning model"},
     {"model_id": "mistralai/mistral-large-4-1t-a52b", "display_name": "Mistral Large 4", "ticker_badge": "ML4", "model_creator": "Mistral", "api_provider_route": "NVIDIA", "badge_color_hex": "#FB923C", "consequence": "Mistral Large 4 MoE flagship reasoning via NVIDIA"},
     {"model_id": "minimaxai/minimax-m3.1-flash", "display_name": "MiniMax M3.1 Flash", "ticker_badge": "MM31", "model_creator": "MiniMax", "api_provider_route": "NVIDIA", "badge_color_hex": "#F472B6", "consequence": "MiniMax M3.1 Flash fast long-context synthesis via NVIDIA"},
-    {"model_id": "google/gemma-4-31b-it", "display_name": "Gemma 4 31B", "ticker_badge": "G4", "model_creator": "Google", "api_provider_route": "NVIDIA", "badge_color_hex": "#FBBF24", "consequence": "Fast, balanced general reasoning & structured JSON (Recommended Primary Judge)"},
-    {"model_id": "nvidia/nemotron-3-super-120b-a12b", "display_name": "Nemotron 3 Super", "ticker_badge": "NS3", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#76B900", "consequence": "High-depth analytical reasoning (120B MoE, 12B active) — strong backup judge"},
+    {"model_id": "google/gemma-4-31b-it", "display_name": "Gemma 4 31B", "ticker_badge": "G4", "model_creator": "Google", "api_provider_route": "NVIDIA", "badge_color_hex": "#FBBF24", "consequence": "Fast, balanced general reasoning & structured JSON (Consensus & Smart Gen Agent)"},
+    {"model_id": "nvidia/nemotron-3-super-120b-a12b", "display_name": "Nemotron 3 Super", "ticker_badge": "NS3", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#76B900", "consequence": "High-depth analytical reasoning (120B MoE, 12B active) — backup Consensus & Smart Gen Agent"},
     {"model_id": "nvidia/nemotron-3-ultra-550b-a55b", "display_name": "Nemotron 3 Ultra", "ticker_badge": "NU3", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#A3E635", "consequence": "Maximum-scale flagship reasoning (550B MoE, 55B active) — deepest synthesis"},
     {"model_id": "nvidia/nemotron-3.5-lightning-30b-a3b", "display_name": "Nemotron 3.5 Lightning", "ticker_badge": "NL35", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#4ADE80", "consequence": "Ultra-low-latency fast responder (30B MoE, 3B active)"},
-    {"model_id": "z-ai/glm-5.3", "display_name": "GLM 5.3", "ticker_badge": "GLM", "model_creator": "Z.ai", "api_provider_route": "NVIDIA", "badge_color_hex": "#60A5FA", "consequence": "Flagship bilingual & coding synthesis — reliable backup judge"},
+    {"model_id": "z-ai/glm-5.3", "display_name": "GLM 5.3", "ticker_badge": "GLM", "model_creator": "Z.ai", "api_provider_route": "NVIDIA", "badge_color_hex": "#60A5FA", "consequence": "Flagship bilingual & coding synthesis — backup Consensus & Smart Gen Agent"},
     {"model_id": "z-ai/glm-5.3-flash", "display_name": "GLM 5.3 Flash", "ticker_badge": "GLMF", "model_creator": "Z.ai", "api_provider_route": "NVIDIA", "badge_color_hex": "#93C5FD", "consequence": "High-speed lightweight reasoning & quick summarization"},
     {"model_id": "openai/gpt-oss-20b", "display_name": "GPT OSS 20B", "ticker_badge": "OSS", "model_creator": "OpenAI", "api_provider_route": "NVIDIA", "badge_color_hex": "#34D399", "consequence": "Compact open-weight instruction model with clean direct prose"},
     {"model_id": "meta/muse-glimmer-30b", "display_name": "Muse Glimmer 30B", "ticker_badge": "MG", "model_creator": "Meta", "api_provider_route": "NVIDIA", "badge_color_hex": "#818CF8", "consequence": "Nuanced creative & conversational synthesis (30B)"},
@@ -397,7 +397,7 @@ def uses(raw_row):
     parts = [f"Answers {len(ms)} Ticker Response Models (/api/ask, /api/reply)"]
     agent = next((m for m in ROSTER if m["id"] == CONSENSUS_AGENT), None)
     if agent and agent.get("via", "").lower() == name.lower():
-        parts.append(f"runs Primary Consensus & Smart Gen Judge ({agent['label']})")
+        parts.append(f"runs Consensus & Smart Gen Agents ({agent['label']})")
     if "integrate.api.nvidia.com" in row["api_endpoint_url"].lower():
         parts.append("runs NVIDIA FLUX.1 Dev image generation")
     return "; ".join(parts) + ": " + ", ".join(ms)
@@ -747,7 +747,7 @@ def run_consensus(prompt, answers):
             chains[mid] = max(1, len([s for s in re.split(r"[.!?]+", answers[mid]) if s.strip()]))
     win = groups[0] if groups else ids
     consensus = plain(out.get("consensus_summary") or (summaries.get(win[0]) if win else ""))
-    return {"agent": agent or "nvidia/nemotron-3.5-super-vl-120b-a12b", "need": out.get("need", ""), "essences": summaries, "lines": dict(summaries),
+    return {"status": "done", "agent": agent or "nvidia/nemotron-3.5-super-vl-120b-a12b", "need": out.get("need", ""), "essences": summaries, "lines": dict(summaries),
             "chains": chains, "consensus_chain": max((chains.get(m, 0) for m in win), default=1),
             "groups": groups, "summary": consensus, "score": f"{len(win)}/{len(ids)}",
             "dissent": [summaries[g[0]] for g in groups[1:] if g and g[0] in summaries], "tie_basis": ""}

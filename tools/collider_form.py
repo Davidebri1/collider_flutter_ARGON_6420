@@ -1030,7 +1030,7 @@ function drawHost() {
 // 2. PROVIDERS & KEYS
 // ============================================================================
 const PROVIDER_PRESETS = [
-  { name: 'NVIDIA', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', tip: 'NVIDIA Integrate NIM (Ticker, Judges & FLUX.1)' },
+  { name: 'NVIDIA', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', tip: 'NVIDIA Integrate NIM (Ticker, Consensus/Smart Gen Agents & FLUX.1)' },
   { name: 'OpenCode Zen', endpoint: 'https://opencode.ai/zen/v1/chat/completions', tip: 'OpenCode Zen Gateway (GPT-5.6 Luna, DeepSeek V4, Qwen 3.5)' },
   { name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', tip: 'OpenRouter Gateway (Claude 3.7, Gemini 2.5, GPT-4.1)' },
   { name: 'xAI', endpoint: 'https://api.x.ai/v1/chat/completions', tip: 'xAI Direct (Grok 3 & Grok Mini)' },
@@ -1551,23 +1551,23 @@ function drawAgents() {
   const csa = S.consensus_and_smartgen_agents;
   const judgeOptions = allSelectableJudgeModels();
 
-  // 1. Primary Judge Model
+  // 1. Primary Consensus & Smart Gen Agent Model
   box.appendChild(makeEditableSelectRow({
     listKey: 'judge_models',
-    label: 'Primary Judge Model',
-    tip: 'Primary AI model that evaluates Ticker responses for Consensus and Smart Gen.',
+    label: 'Primary Consensus & Smart Gen Agent',
+    tip: 'Primary AI model that runs the Consensus Summary Agent, Logical Chain Agent, and Smart Gen Message Watcher.',
     value: csa.primary_judge_model_id,
     isNumber: false,
     defaultOpts: judgeOptions,
     onChange: v => { csa.primary_judge_model_id = v; }
   }));
 
-  // 2. Fallback Judge Chain
+  // 2. Backup Agent Chain
   const chainRow = document.createElement('div');
   chainRow.className = 'pref-row';
   const cLeft = document.createElement('div');
   cLeft.className = 'lbl-wrap';
-  cLeft.innerHTML = `<span class="lbl-text">Fallback Judge Chain</span><span class="tip" data-tip="Ordered backup models tried if Primary Judge times out or returns invalid JSON.">i</span>`;
+  cLeft.innerHTML = `<span class="lbl-text">Backup Agent Chain</span><span class="tip" data-tip="Ordered backup models tried if the Primary Agent times out or returns invalid JSON.">i</span>`;
   const cRight = document.createElement('div');
   cRight.style.cssText = 'display:flex;flex-direction:column;gap:6px';
 
@@ -1626,11 +1626,11 @@ function drawAgents() {
   chainRow.appendChild(cRight);
   box.appendChild(chainRow);
 
-  // 3. Judge Limits
+  // 3. Agent Response Limits
   box.appendChild(makeEditableSelectRow({
     listKey: 'agent_input_chars',
     label: 'Input Chars per Model Response',
-    tip: 'Max characters from each Ticker response sent to Judge Agents (0 = Unlimited).',
+    tip: 'Max characters from each Ticker response sent to Consensus & Smart Gen Agents (0 = Unlimited).',
     value: csa.agent_input_max_chars_per_model_response,
     isNumber: true,
     defaultOpts: [
@@ -1644,8 +1644,8 @@ function drawAgents() {
 
   box.appendChild(makeEditableSelectRow({
     listKey: 'primary_judge_tokens',
-    label: 'Primary Judge Max Tokens',
-    tip: 'Max output token budget for Primary Judge JSON response (0 = Unlimited).',
+    label: 'Primary Agent Max Tokens',
+    tip: 'Max output token budget for Primary Consensus / Smart Gen Agent JSON output (0 = Unlimited).',
     value: csa.primary_judge_max_output_tokens,
     isNumber: true,
     defaultOpts: [
@@ -1659,8 +1659,8 @@ function drawAgents() {
 
   box.appendChild(makeEditableSelectRow({
     listKey: 'fallback_judge_tokens',
-    label: 'Fallback Judge Max Tokens',
-    tip: 'Token budget (including <think>) when failing over to a backup judge (0 = Unlimited).',
+    label: 'Backup Agent Max Tokens',
+    tip: 'Token budget (including <think>) when failing over to a backup agent model (0 = Unlimited).',
     value: csa.fallback_judge_max_output_and_thinking_tokens,
     isNumber: true,
     defaultOpts: [
@@ -1674,8 +1674,8 @@ function drawAgents() {
 
   box.appendChild(makeEditableSelectRow({
     listKey: 'judge_timeout',
-    label: 'Judge Timeout',
-    tip: 'Seconds to wait before failing over to the next backup judge.',
+    label: 'Agent Failover Timeout',
+    tip: 'Seconds to wait before failing over to the next backup agent.',
     value: csa.judge_model_timeout_seconds,
     isNumber: true,
     defaultOpts: [
@@ -1691,7 +1691,7 @@ function drawAgents() {
   box.appendChild(makePromptControl({
     listKey: 'consensus_summary_prompts',
     label: 'Consensus Summary & Ratio Instruction',
-    tip: 'System instruction for Judge Agent #1 (Consensus Agent.md): derives each response\'s minimal actionable sentiment, groups duplicates, and elects the democratic Consensus Summary verbatim.',
+    tip: 'System instruction for Consensus Agent #1 (Consensus Agent.md): derives each response\'s minimal actionable sentiment, groups duplicates, and elects the democratic Consensus Summary verbatim.',
     value: csa.consensus_summary_and_ratio_instruction,
     defaultPresets: [
       { label: 'Consensus Agent.md Verbatim Standard', val: DEFAULT_AGENT_PROMPT },
@@ -1703,7 +1703,7 @@ function drawAgents() {
   box.appendChild(makePromptControl({
     listKey: 'consensus_format_prompts',
     label: 'Consensus JSON Output Schema (AGENT_FORMAT)',
-    tip: 'JSON output format instruction appended to Consensus Judge #1.',
+    tip: 'JSON output format instruction appended to Consensus Agent #1.',
     value: csa.consensus_json_format_instruction || DEFAULT_AGENT_FORMAT,
     defaultPresets: [
       { label: 'Standard Consensus JSON Schema', val: DEFAULT_AGENT_FORMAT }
@@ -1714,7 +1714,7 @@ function drawAgents() {
   box.appendChild(makePromptControl({
     listKey: 'logical_chain_prompts',
     label: 'Logical Chain Length Instruction',
-    tip: 'System instruction for Judge Agent #2: counts explicit and implicit logical chains in each response.',
+    tip: 'System instruction for Logical Chain Agent #2: counts explicit and implicit logical chains in each response.',
     value: csa.logical_chain_length_instruction,
     defaultPresets: [
       { label: 'Consensus Agent.md Logical Chain Standard', val: DEFAULT_CHAIN_PROMPT }
@@ -1725,7 +1725,7 @@ function drawAgents() {
   box.appendChild(makePromptControl({
     listKey: 'logical_chain_format_prompts',
     label: 'Logical Chain JSON Schema (CHAIN_FORMAT)',
-    tip: 'JSON output format instruction appended to Logical Chain Judge #2.',
+    tip: 'JSON output format instruction appended to Logical Chain Agent #2.',
     value: csa.logical_chain_json_format_instruction || DEFAULT_CHAIN_FORMAT,
     defaultPresets: [
       { label: 'Standard Logical Chain JSON Schema', val: DEFAULT_CHAIN_FORMAT }
