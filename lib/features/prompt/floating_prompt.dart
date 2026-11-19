@@ -311,6 +311,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
   Widget _optionRows({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
+    final rowH = embedded ? 24.0 : 28.0;
     final col = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -318,16 +319,18 @@ class _FloatingPromptState extends State<FloatingPrompt> {
           _Option(
             icon: Icons.add_comment_outlined,
             label: 'New Conversation',
+            height: rowH,
             onTap: () {
               setState(() => _options = false);
               widget.onNewConversation?.call();
             },
           ),
-        _Option(icon: Icons.attach_file_rounded, label: 'Attach', onTap: _attach),
+        _Option(icon: Icons.attach_file_rounded, label: 'Attach', height: rowH, onTap: _attach),
         for (final m in AskMode.values.where((m) => m != AskMode.chat))
           _Option(
             icon: m.icon,
             label: m.label,
+            height: rowH,
             on: widget.mode == m,
             onTap: () => widget.onMode(widget.mode == m ? AskMode.chat : m),
           ),
@@ -335,6 +338,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
           _Option(
             icon: Icons.mic_rounded,
             label: 'Voice Chat',
+            height: rowH,
             on: widget.voice != null,
             onTap: () {
               setState(() => _options = false);
@@ -344,6 +348,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
         _Option(
           icon: Icons.visibility_off_outlined,
           label: 'Private',
+          height: rowH,
           on: widget.incognito,
           onTap: () => widget.onIncognito(!widget.incognito),
         ),
@@ -353,7 +358,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
     if (embedded) {
       return Container(
         margin: const EdgeInsets.only(bottom: 6),
-        constraints: const BoxConstraints(maxHeight: 152),
+        constraints: const BoxConstraints(maxHeight: 170),
         decoration: BoxDecoration(
           color: const Color(0x38000000),
           borderRadius: BorderRadius.circular(14),
@@ -377,9 +382,10 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 class _Option extends StatelessWidget {
   final IconData icon;
   final String label;
+  final double height;
   final bool on;
   final VoidCallback onTap;
-  const _Option({required this.icon, required this.label, required this.onTap, this.on = false});
+  const _Option({required this.icon, required this.label, required this.onTap, this.on = false, this.height = 28});
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +393,7 @@ class _Option extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: VMotion.fast,
-        height: 32,
+        height: height,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: on ? const Color(0x24FFFFFF) : Colors.transparent,

@@ -983,61 +983,57 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       });
     }
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        SideNavRail(
-          surface: surface,
-          activeKey: railKey,
-          compact: isMobile,
-          onSelect: (key) {
-            if (key == 'search') {
-              togglePanel(() => _chatSection = 'search', _chatSection == 'search');
-              return;
+    final rail = SideNavRail(
+      surface: surface,
+      activeKey: railKey,
+      compact: isMobile,
+      direction: (isMobile && _activeDrawer == null) ? Axis.horizontal : Axis.vertical,
+      onSelect: (key) {
+        if (key == 'search') {
+          togglePanel(() => _chatSection = 'search', _chatSection == 'search');
+          return;
+        }
+        switch (surface) {
+          case ActiveWorkSurface.chat:
+            if (key == 'new') {
+              _newConversation();
+            } else if (key == 'history') {
+              _openDrawer('history');
+            } else {
+              togglePanel(() => _chatSection = key, key == _chatSection);
             }
-            switch (surface) {
-              case ActiveWorkSurface.chat:
-                if (key == 'new') {
-                  _newConversation();
-                } else if (key == 'history') {
-                  _openDrawer('history');
-                } else {
-                  togglePanel(() => _chatSection = key, key == _chatSection);
-                }
-              case ActiveWorkSurface.smartgen:
-                setState(() {
-                  _isMobileSideNavOpen = false;
-                  if (key == 'new') {
-                    _smartGenNewCardTrigger++;
-                  } else {
-                    _smartGenView = key;
-                  }
-                });
-              case ActiveWorkSurface.market:
-                setState(() {
-                  _isMobileSideNavOpen = false;
-                  _marketCategory = key;
-                });
-              case ActiveWorkSurface.themes:
-                setState(() {
-                  _isMobileSideNavOpen = false;
-                  _themeSection = key;
-                  _activeDrawer = key == 'gallery' ? 'themes' : key;
-                });
-              case ActiveWorkSurface.browser:
-                break;
-              case ActiveWorkSurface.files:
-                setState(() {
-                  _isMobileSideNavOpen = false;
-                  _filesCategory = key;
-                });
-            }
-          },
-        ),
-        if (_isMobileSideNavOpen) ...[
-          const SizedBox(width: 10),
-          ContextualSideNav(
+          case ActiveWorkSurface.smartgen:
+            setState(() {
+              _isMobileSideNavOpen = false;
+              if (key == 'new') {
+                _smartGenNewCardTrigger++;
+              } else {
+                _smartGenView = key;
+              }
+            });
+          case ActiveWorkSurface.market:
+            setState(() {
+              _isMobileSideNavOpen = false;
+              _marketCategory = key;
+            });
+          case ActiveWorkSurface.themes:
+            setState(() {
+              _isMobileSideNavOpen = false;
+              _themeSection = key;
+              _activeDrawer = key == 'gallery' ? 'themes' : key;
+            });
+          case ActiveWorkSurface.browser:
+            break;
+          case ActiveWorkSurface.files:
+            setState(() {
+              _isMobileSideNavOpen = false;
+              _filesCategory = key;
+            });
+        }
+      },
+    );
+    final drawer = _isMobileSideNavOpen
+        ? ContextualSideNav(
             activeSurface: _currentActiveSurface,
             activeCategory: _activeCategory,
             selectedModelIds: _selectedModelIds,
@@ -1099,7 +1095,31 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               _requestSwitchSurface(target);
             },
             onPaneInteraction: () {},
-          ),
+          )
+        : null;
+
+    if (isMobile) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          rail,
+          if (drawer != null) ...[
+            const SizedBox(height: 8),
+            drawer,
+          ],
+        ],
+      );
+    }
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        rail,
+        if (drawer != null) ...[
+          const SizedBox(width: 10),
+          drawer,
         ],
       ],
     );
@@ -1204,6 +1224,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 _zoomedModelDef = openItem.modelDef;
               }),
               onOpenLocalHistory: () => setState(() => _localHistoryModel = openItem.modelDef),
+              voice: _voiceChat ? _voicePhase : null,
+              onVoiceChat: _setVoiceChat,
+              onMic: _onMic,
               onSend: () => _sendText(_conversationText(openItem)),
               onOpen: () => _openTextAsDocument(openItem.modelDef.label, _conversationText(openItem), openItem.modelDef.label),
             ),
@@ -1321,7 +1344,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
 
           // ================= PLANE 1: RESTING WORKSPACE =================
           Positioned.fill(
-            bottom: 78,
+            bottom: MediaQuery.paddingOf(context).bottom + 74,
             child: Builder(builder: (context) {
               final resting = !_browserOpen &&
                   !(isMobile && _isMobileSideNavOpen) &&
@@ -1793,14 +1816,15 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
 
           // ================= PLANE 3: CONTEXTUAL SIDE NAV =================
           if (isMobile) ...[
-            if (_isMobileSideNavOpen && railVisible)
+            if (_isMobileSideNavOpen && railVisible && _activeDrawer != 'market')
               Positioned.fill(
                 child: VScrim(soft: true, onTap: () => setState(() => _isMobileSideNavOpen = false)),
               ),
-            if (railVisible)
+            if (railVisible && _activeDrawer != 'market')
               Positioned(
                 left: 10,
-                top: MediaQuery.paddingOf(context).top + 56,
+                top: _activeDrawer == null ? MediaQuery.paddingOf(context).top + 6 : null,
+                bottom: _activeDrawer == null ? null : MediaQuery.paddingOf(context).bottom + 94,
                 child: RepaintBoundary(
                   child: IgnorePointer(
                     ignoring: modalOverlayOpen,
@@ -1832,7 +1856,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           if (_activeDrawer != 'premium' && _activeDrawer != 'smartgen')
             Builder(builder: (context) {
               final size = MediaQuery.of(context).size;
-              final topSafe = MediaQuery.paddingOf(context).top + 8;
+              final topSafe = MediaQuery.paddingOf(context).top + 54;
               final pos = _musicPos ?? Offset((size.width - 308) / 2, isMobile ? topSafe : 52);
               return Positioned(
                 left: pos.dx,

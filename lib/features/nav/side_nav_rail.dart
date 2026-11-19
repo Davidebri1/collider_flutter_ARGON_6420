@@ -59,6 +59,7 @@ class SideNavRail extends StatelessWidget {
   final String? activeKey;
   final ValueChanged<String> onSelect;
   final bool compact;
+  final Axis direction;
 
   const SideNavRail({
     super.key,
@@ -66,6 +67,7 @@ class SideNavRail extends StatelessWidget {
     required this.activeKey,
     required this.onSelect,
     this.compact = true,
+    this.direction = Axis.vertical,
   });
 
   @override
@@ -76,6 +78,7 @@ class SideNavRail extends StatelessWidget {
       child: VOrnamentRail(
         key: ValueKey(surface),
         size: compact ? 36 : 40,
+        direction: direction,
         items: [for (final e in entries) VRailItem(e.icon, e.label)],
         active: entries.indexWhere((e) => e.key == activeKey),
         onSelect: (i) => onSelect(entries[i].key),

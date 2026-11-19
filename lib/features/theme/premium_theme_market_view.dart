@@ -495,8 +495,8 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                RepaintBoundary(
-                  child: Positioned.fill(
+                Positioned.fill(
+                  child: RepaintBoundary(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(14),

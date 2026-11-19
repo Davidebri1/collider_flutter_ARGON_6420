@@ -22,6 +22,9 @@ class ConversationView extends StatefulWidget {
   final VoidCallback? onOpenLocalHistory;
   final VoidCallback? onSend; // the conversation through the share sheet
   final VoidCallback? onOpen; // the conversation as a document
+  final String? voice;
+  final ValueChanged<bool>? onVoiceChat;
+  final VoidCallback? onMic;
   /// Opened under its own summary, which already shows the model's name and closes it on a tap (Claude, 2026-10-21).
   final bool attached;
 
@@ -38,6 +41,9 @@ class ConversationView extends StatefulWidget {
     this.onOpenLocalHistory,
     this.onSend,
     this.onOpen,
+    this.voice,
+    this.onVoiceChat,
+    this.onMic,
     this.attached = false,
     this.fill = false,
   });
@@ -205,7 +211,7 @@ class _ConversationViewState extends State<ConversationView> {
         Flexible(
           fit: widget.fill ? FlexFit.tight : FlexFit.loose,
           child: EdgeFade(
-            fadeHeight: 16,
+            fadeHeight: 10,
             focus: FadeFocus.bottom, // the newest message is at the bottom; older ones recede upwards
             child: ListView.builder(
               controller: _scroll,
@@ -257,6 +263,9 @@ class _ConversationViewState extends State<ConversationView> {
           busy: item.isStreaming,
           mode: _replyMode,
           incognito: _replyIncognito,
+          voice: widget.voice,
+          onVoiceChat: widget.onVoiceChat,
+          onMic: widget.onMic,
           onMode: (m) => setState(() => _replyMode = m),
           onIncognito: (v) => setState(() => _replyIncognito = v),
           onSubmitPrompt: (text, files) {
