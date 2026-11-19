@@ -340,7 +340,7 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
       case 'history':
         children = [
           back('History'),
-          for (final h in store.history.take(200)) page(h),
+          for (final h in store.history) page(h),
           if (store.history.isNotEmpty) ...[
             const Divider(height: 10, color: Color(0x1FFFFFFF)),
             row(Icons.delete_outline_rounded, 'Clear History', () => setState(store.clearHistory)),

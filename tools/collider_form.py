@@ -595,46 +595,46 @@ const S = {
     logical_chain_json_format_instruction: DEFAULT_CHAIN_FORMAT,
     smartgen_task_extraction_instruction: DEFAULT_SMARTGEN_PROMPT,
     smartgen_json_format_instruction: DEFAULT_SMARTGEN_FORMAT,
-    agent_input_max_chars_per_model_response: 2200,
-    primary_judge_max_output_tokens: 2500,
-    fallback_judge_max_output_and_thinking_tokens: 9000,
+    agent_input_max_chars_per_model_response: 0,
+    primary_judge_max_output_tokens: 0,
+    fallback_judge_max_output_and_thinking_tokens: 0,
     judge_model_timeout_seconds: 110
   }, rawS.consensus_and_smartgen_agents || {}),
   prompt_modes_configuration: {
     chat: Object.assign({
       response_style_instruction: 'Answer directly and concisely. Plain language, no jargon.',
-      max_response_output_tokens: 900,
+      max_response_output_tokens: 0,
       max_response_wait_timeout_seconds: 100
     }, (rawS.prompt_modes_configuration && rawS.prompt_modes_configuration.chat) || {}),
     internet: Object.assign({
       response_style_instruction: 'Answer directly using the web sources provided. Cite sources inline as [n]. Plain language, no jargon.',
       web_search_depth: 'basic',
       web_sources_fetched_count: 5,
-      max_chars_per_web_source_excerpt: 1200,
-      max_response_output_tokens: 1200,
+      max_chars_per_web_source_excerpt: 0,
+      max_response_output_tokens: 0,
       max_response_wait_timeout_seconds: 120
     }, (rawS.prompt_modes_configuration && rawS.prompt_modes_configuration.internet) || {}),
     research: Object.assign({
       response_style_instruction: 'Write a research report: a one-paragraph answer first, then short sections with headings covering the evidence, the trade-offs and a clear recommendation. Cite sources inline as [n] and end with a numbered source list. Plain language, no jargon.',
       web_search_depth: 'advanced',
       web_sources_fetched_count: 8,
-      max_chars_per_web_source_excerpt: 1200,
-      max_response_output_tokens: 2400,
+      max_chars_per_web_source_excerpt: 0,
+      max_response_output_tokens: 0,
       max_response_wait_timeout_seconds: 180
     }, (rawS.prompt_modes_configuration && rawS.prompt_modes_configuration.research) || {}),
     deep: Object.assign({
       response_style_instruction: 'Write an annotated research paper: an abstract that states the answer, then numbered sections in which every claim carries its source [n] and a short note on why it matters or how strong the evidence is, a section on where the sources disagree, and a conclusion with practical next steps. More insight, no jargon: explain anything technical in everyday words. End with a numbered source list.',
       web_search_depth: 'advanced',
       web_sources_fetched_count: 12,
-      max_chars_per_web_source_excerpt: 1200,
-      max_response_output_tokens: 4000,
+      max_chars_per_web_source_excerpt: 0,
+      max_response_output_tokens: 0,
       max_response_wait_timeout_seconds: 240
     }, (rawS.prompt_modes_configuration && rawS.prompt_modes_configuration.deep) || {})
   },
   model_execution_and_stream_limits: Object.assign({
     default_model_temperature: 0.4,
-    max_internal_thinking_tokens_per_model: 4000,
-    max_followup_reply_output_tokens: 1400,
+    max_internal_thinking_tokens_per_model: 0,
+    max_followup_reply_output_tokens: 0,
     max_stream_silence_stall_timeout_seconds: 45,
     non_streaming_fallback_timeout_seconds: 150,
     failed_request_max_retry_attempts: 2,
@@ -645,9 +645,9 @@ const S = {
     browser_fallback_search_depth: 'basic',
     browser_fallback_search_max_results: 10,
     browser_fallback_search_timeout_seconds: 30,
-    max_attached_files_per_prompt: 12,
-    max_saved_history_sessions: 200,
-    max_saved_smartgen_items: 100
+    max_attached_files_per_prompt: 0,
+    max_saved_history_sessions: 0,
+    max_saved_smartgen_items: 0
   }, rawS.in_app_browser_and_storage_limits || {}),
   discover_market_image_generation: Object.assign({
     image_provider_priority_order: ['Cloudflare', 'NVIDIA', 'fal'],
@@ -1630,14 +1630,14 @@ function drawAgents() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'agent_input_chars',
     label: 'Input Chars per Model Response',
-    tip: 'Max characters from each Ticker response sent to Judge Agents.',
+    tip: 'Max characters from each Ticker response sent to Judge Agents (0 = Unlimited).',
     value: csa.agent_input_max_chars_per_model_response,
     isNumber: true,
     defaultOpts: [
-      { val: 1200, label: '1,200 chars' },
-      { val: 2200, label: '2,200 chars' },
+      { val: 0, label: 'Unlimited (Full Response)' },
       { val: 4000, label: '4,000 chars' },
-      { val: 8000, label: '8,000 chars' }
+      { val: 8000, label: '8,000 chars' },
+      { val: 16000, label: '16,000 chars' }
     ],
     onChange: v => { csa.agent_input_max_chars_per_model_response = Number(v); }
   }));
@@ -1645,13 +1645,14 @@ function drawAgents() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'primary_judge_tokens',
     label: 'Primary Judge Max Tokens',
-    tip: 'Max output token budget for Primary Judge JSON response.',
+    tip: 'Max output token budget for Primary Judge JSON response (0 = Unlimited).',
     value: csa.primary_judge_max_output_tokens,
     isNumber: true,
     defaultOpts: [
-      { val: 1500, label: '1,500 tokens' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 2500, label: '2,500 tokens' },
-      { val: 4000, label: '4,000 tokens' }
+      { val: 4000, label: '4,000 tokens' },
+      { val: 8000, label: '8,000 tokens' }
     ],
     onChange: v => { csa.primary_judge_max_output_tokens = Number(v); }
   }));
@@ -1659,14 +1660,14 @@ function drawAgents() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'fallback_judge_tokens',
     label: 'Fallback Judge Max Tokens',
-    tip: 'Token budget (including <think>) when failing over to a backup reasoning judge.',
+    tip: 'Token budget (including <think>) when failing over to a backup judge (0 = Unlimited).',
     value: csa.fallback_judge_max_output_and_thinking_tokens,
     isNumber: true,
     defaultOpts: [
-      { val: 4000, label: '4,000 tokens' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 6000, label: '6,000 tokens' },
       { val: 9000, label: '9,000 tokens' },
-      { val: 12000, label: '12,000 tokens' }
+      { val: 16000, label: '16,000 tokens' }
     ],
     onChange: v => { csa.fallback_judge_max_output_and_thinking_tokens = Number(v); }
   }));
@@ -1790,16 +1791,15 @@ function drawModes() {
   box.appendChild(makeEditableSelectRow({
     listKey: `mode_tokens_${mk}`,
     label: 'Max Output Tokens',
-    tip: 'Maximum response length in tokens for this mode.',
+    tip: 'Maximum response length in tokens for this mode (0 = Unlimited / Provider Max).',
     value: m.max_response_output_tokens,
     isNumber: true,
     defaultOpts: [
-      { val: 600, label: '600 tokens' },
-      { val: 900, label: '900 tokens' },
-      { val: 1200, label: '1,200 tokens' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 2400, label: '2,400 tokens' },
       { val: 4000, label: '4,000 tokens' },
-      { val: 6000, label: '6,000 tokens' }
+      { val: 8000, label: '8,000 tokens' },
+      { val: 16000, label: '16,000 tokens' }
     ],
     onChange: v => { m.max_response_output_tokens = Number(v); }
   }));
@@ -1854,14 +1854,14 @@ function drawModes() {
     box.appendChild(makeEditableSelectRow({
       listKey: `mode_chars_${mk}`,
       label: 'Max Chars per Source',
-      tip: 'Maximum excerpt characters passed per cited source.',
+      tip: 'Maximum excerpt characters passed per cited source (0 = Unlimited / Full Excerpt).',
       value: m.max_chars_per_web_source_excerpt,
       isNumber: true,
       defaultOpts: [
-        { val: 600, label: '600 chars' },
-        { val: 1200, label: '1,200 chars' },
+        { val: 0, label: 'Unlimited (Full Excerpt)' },
         { val: 2400, label: '2,400 chars' },
-        { val: 4000, label: '4,000 chars' }
+        { val: 4000, label: '4,000 chars' },
+        { val: 8000, label: '8,000 chars' }
       ],
       onChange: v => { m.max_chars_per_web_source_excerpt = Number(v); }
     }));
@@ -1895,14 +1895,14 @@ function drawLimits() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'thinking_tokens',
     label: 'Internal Reasoning (<think>) Budget',
-    tip: 'Extra token budget for hidden chain-of-thought before visible output.',
+    tip: 'Extra token budget for hidden chain-of-thought (0 = Unlimited / Provider Max).',
     value: mel.max_internal_thinking_tokens_per_model,
     isNumber: true,
     defaultOpts: [
-      { val: 1000, label: '1,000 tokens' },
-      { val: 2000, label: '2,000 tokens' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 4000, label: '4,000 tokens' },
-      { val: 8000, label: '8,000 tokens' }
+      { val: 8000, label: '8,000 tokens' },
+      { val: 16000, label: '16,000 tokens' }
     ],
     onChange: v => { mel.max_internal_thinking_tokens_per_model = Number(v); }
   }));
@@ -1910,14 +1910,14 @@ function drawLimits() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'reply_tokens',
     label: 'Follow-Up Reply Max Tokens',
-    tip: 'Max output tokens for single-model thread replies.',
+    tip: 'Max output tokens for single-model thread replies (0 = Unlimited / Provider Max).',
     value: mel.max_followup_reply_output_tokens,
     isNumber: true,
     defaultOpts: [
-      { val: 800, label: '800 tokens' },
-      { val: 1400, label: '1,400 tokens' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 2400, label: '2,400 tokens' },
-      { val: 4000, label: '4,000 tokens' }
+      { val: 4000, label: '4,000 tokens' },
+      { val: 8000, label: '8,000 tokens' }
     ],
     onChange: v => { mel.max_followup_reply_output_tokens = Number(v); }
   }));
@@ -2052,14 +2052,13 @@ function drawBrowserAndStorage() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'max_attachments',
     label: 'Max Attached Files per Prompt',
-    tip: 'Maximum files attached to a single prompt.',
+    tip: 'Maximum files attached to a single prompt (0 = Unlimited).',
     value: bsl.max_attached_files_per_prompt,
     isNumber: true,
     defaultOpts: [
-      { val: 4, label: '4 files' },
-      { val: 8, label: '8 files' },
+      { val: 0, label: 'Unlimited (No Cap)' },
       { val: 12, label: '12 files' },
-      { val: 20, label: '20 files' }
+      { val: 24, label: '24 files' }
     ],
     onChange: v => { bsl.max_attached_files_per_prompt = Number(v); }
   }));
@@ -2067,13 +2066,11 @@ function drawBrowserAndStorage() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'max_history',
     label: 'Saved History Sessions Limit',
-    tip: 'Maximum past sessions kept in history.json.',
+    tip: 'Maximum past sessions kept in history.json (0 = Unlimited).',
     value: bsl.max_saved_history_sessions,
     isNumber: true,
     defaultOpts: [
-      { val: 50, label: '50 sessions' },
-      { val: 100, label: '100 sessions' },
-      { val: 200, label: '200 sessions' },
+      { val: 0, label: 'Unlimited (Keep All)' },
       { val: 500, label: '500 sessions' },
       { val: 1000, label: '1,000 sessions' }
     ],
@@ -2083,12 +2080,11 @@ function drawBrowserAndStorage() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'max_smartgen',
     label: 'Saved Smart Gen Items Limit',
-    tip: 'Maximum Smart Gen items retained in smartgen_cards.json.',
+    tip: 'Maximum Smart Gen items retained in smartgen_cards.json (0 = Unlimited).',
     value: bsl.max_saved_smartgen_items,
     isNumber: true,
     defaultOpts: [
-      { val: 50, label: '50 items' },
-      { val: 100, label: '100 items' },
+      { val: 0, label: 'Unlimited (Keep All)' },
       { val: 250, label: '250 items' },
       { val: 500, label: '500 items' }
     ],
