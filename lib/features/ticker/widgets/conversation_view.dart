@@ -6,6 +6,7 @@ import '../../../core/vision/vision_kit.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/drafts.dart';
 import '../../../core/platform/open_url.dart';
+import '../../prompt/floating_prompt.dart';
 
 /// One model's conversation, opened. Made by Claude on 2026-10-04.
 /// David's reference map, row 15 (wechat vision os 0:639): "Collapsed is left column, Expanded is middle area;
@@ -46,12 +47,12 @@ class ConversationView extends StatefulWidget {
 }
 
 class _ConversationViewState extends State<ConversationView> {
-  // the reply being written is kept per model in Drafts: closing this view or opening another keeps it (Claude, 2026-10-21)
-  late final TextEditingController _reply = Drafts.text('reply:${widget.item.modelDef.id}');
+  // Per-model isolated draft state & composer options (no cross-talk with home composer).
   late final TextEditingController _search = Drafts.text('conversation.search:${widget.item.modelDef.id}');
   bool _searching = false;
   String _filter = '';
-  late final List<String> _files = Drafts.files('reply:${widget.item.modelDef.id}');
+  AskMode _replyMode = AskMode.chat;
+  bool _replyIncognito = false;
   final ScrollController _scroll = ScrollController();
 
   @override
@@ -96,22 +97,18 @@ class _ConversationViewState extends State<ConversationView> {
     ));
   }
 
-  void _submit() {
-    final text = _reply.text.trim();
-    if (text.isEmpty && _files.isEmpty) return;
-    widget.onSendReply?.call(text, List.of(_files));
-    Drafts.sent('reply:${widget.item.modelDef.id}');
-    setState(() {});
-  }
-
   Future<void> _attach() async {
     try {
       final res = await FilePicker.platform.pickFiles(allowMultiple: true, withData: true);
       if (res == null) return;
+      final draftId = 'reply:${widget.item.modelDef.id}';
+      final files = Drafts.files(draftId);
       for (final f in res.files) {
         if (f.bytes == null) continue;
         final saved = await ColliderApi.instance.uploadFile(f.name, f.bytes!);
-        if (saved != null && mounted) setState(() => _files.add(saved));
+        if (saved != null && mounted && !files.contains(saved)) {
+          setState(() => files.add(saved));
+        }
         Drafts.touch();
       }
     } catch (_) {}
@@ -146,7 +143,7 @@ class _ConversationViewState extends State<ConversationView> {
             if (!_searching) _filter = '';
           }), checked: _searching),
       VMenuItem(Icons.attach_file_rounded, 'Attach', _attach),
-      if (widget.onOpenLocalHistory != null) VMenuItem(Icons.history_rounded, 'History', widget.onOpenLocalHistory!),
+      if (widget.onOpenLocalHistory != null) VMenuItem(Icons.forum_outlined, 'Conversations', widget.onOpenLocalHistory!),
       if (widget.onOpenBrowser != null) VMenuItem(Icons.language_rounded, 'Browser', widget.onOpenBrowser!),
       if (widget.onSend != null) VMenuItem(Icons.ios_share_rounded, 'Send', widget.onSend!, apart: true),
       if (widget.onOpen != null) VMenuItem(Icons.open_in_new_rounded, 'Open', widget.onOpen!),
@@ -194,6 +191,7 @@ class _ConversationViewState extends State<ConversationView> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
                 Builder(builder: (c) => VCircleButton(icon: Icons.more_horiz_rounded, size: 26, tooltip: 'More', onTap: () => _menu(c))),
                 const SizedBox(width: 4),
                 VCircleButton(icon: Icons.close_rounded, size: 26, tooltip: 'Close', onTap: widget.onClose),
@@ -250,51 +248,20 @@ class _ConversationViewState extends State<ConversationView> {
             ),
           ),
         ),
-        if (_files.isNotEmpty) ...[
-          const SizedBox(height: VSpace.xs),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final f in _files) VChip(label: f.length > 22 ? '${f.substring(0, 21)}…' : f, selected: true, onTap: () {
-                setState(() => _files.remove(f));
-                Drafts.touch();
-              }),
-            ],
-          ),
-        ],
         const SizedBox(height: 4),
-        // 0:639 entry box: recessed, compact height, send at the right.
-        VRecessed(
-          radius: 17,
-          padding: EdgeInsets.fromLTRB(widget.attached ? 4 : 11, 0, 3, 0),
-          child: SizedBox(
-            height: 34,
-            child: Row(
-              children: [
-                if (widget.attached) ...[
-                  Builder(builder: (c) => VCircleButton(icon: Icons.more_horiz_rounded, size: 26, tooltip: 'More', onTap: () => _menu(c))),
-                  const SizedBox(width: 4),
-                ],
-                Expanded(
-                  child: TextField(
-                    controller: _reply,
-                    cursorColor: VColors.textPrimary,
-                    style: VType.callout(weight: FontWeight.w400).copyWith(fontSize: 11),
-                    decoration: InputDecoration(
-                      hintText: 'Enter message',
-                      hintStyle: VType.callout(color: VColors.textTertiary, weight: FontWeight.w400).copyWith(fontSize: 11),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    onSubmitted: (_) => _submit(),
-                  ),
-                ),
-                VCircleButton(icon: Icons.arrow_upward_rounded, size: 28, selected: true, tooltip: 'Send', onTap: _submit),
-              ],
-            ),
-          ),
+        // Unified Collider Composer with full + Options, isolated to reply:<modelId>.
+        FloatingPrompt(
+          draftId: 'reply:${item.modelDef.id}',
+          embedded: true,
+          hintText: 'Enter message',
+          busy: item.isStreaming,
+          mode: _replyMode,
+          incognito: _replyIncognito,
+          onMode: (m) => setState(() => _replyMode = m),
+          onIncognito: (v) => setState(() => _replyIncognito = v),
+          onSubmitPrompt: (text, files) {
+            widget.onSendReply?.call(text, files);
+          },
         ),
       ],
     );

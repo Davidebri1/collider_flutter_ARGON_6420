@@ -17,8 +17,6 @@ enum ThemeBlurPreset {
   ambient,
 }
 
-/// Fallback live blur look only used during the first few milliseconds before the pre-baked
-/// `ui.Image` in [ThemeBlurCache] finishes rasterizing.
 Widget themeBlurLook(ThemeBlurPreset preset, Widget sharp) {
   Widget blur(double s, Widget c, {TileMode mode = TileMode.clamp}) =>
       ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: s, sigmaY: s, tileMode: mode), child: c);
@@ -30,7 +28,7 @@ Widget themeBlurLook(ThemeBlurPreset preset, Widget sharp) {
     case ThemeBlurPreset.galleryRoom:
       return Stack(fit: StackFit.expand, children: [blur(16, sharp), const ColoredBox(color: Color(0x38000000))]);
     case ThemeBlurPreset.galleryGlow:
-      return blur(28, sharp, mode: TileMode.decal);
+      return blur(36, sharp, mode: TileMode.decal);
     case ThemeBlurPreset.ambient:
       const matrix = <double>[
         0.36, 0, 0, 0, -25.5,
@@ -42,18 +40,23 @@ Widget themeBlurLook(ThemeBlurPreset preset, Widget sharp) {
         const ColoredBox(color: Colors.black),
         blur(20, ColorFiltered(colorFilter: const ColorFilter.matrix(matrix), child: sharp)),
         const ColoredBox(color: Color(0x59000000)),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xF2000000), Color(0x00000000), Color(0x00000000), Color(0xF2000000)],
+              stops: [0.0, 0.3, 0.7, 1.0],
+            ),
+          ),
+        ),
       ]);
   }
 }
 
-/// True GPU-friendly poster & pre-baked blur cache:
-/// 1. Decodes posters with bounded dimensions (`targetWidth: 1280`) instead of uncapped 4K,
-///    reducing per-poster VRAM by 75%.
-/// 2. Pre-bakes blurred presets (`scrim`, `galleryRoom`, `galleryGlow`, `ambient`) once into
-///    a compact `240px` `ui.Image` via `ui.PictureRecorder`, so [CachedThemeSurface] renders
-///    a single static `RawImage` quad with ZERO per-frame `ImageFilter.blur` shader cost.
-/// 3. Properly disposes evicted `ui.Image` WebGL textures after a safe grace delay so VRAM
-///    never leaks across browsing sessions.
+/// Resolution-bounded poster + one-shot pre-baked blur cache with LRU texture disposal.
+/// Eliminates continuous full-screen `ImageFilter.blur` shader recomputation when static
+/// scrims, gallery backdrops, or ambient fallbacks are displayed.
 class ThemeBlurCache extends ChangeNotifier {
   ThemeBlurCache._();
   static final ThemeBlurCache instance = ThemeBlurCache._();
@@ -66,8 +69,8 @@ class ThemeBlurCache extends ChangeNotifier {
   String _activeAssetPath = WallpaperCatalog.defaultTheme.assetPath;
   String get activeAssetPath => _activeAssetPath;
 
-  static const int _keepPosters = 16;
-  static const int _keepBlurs = 24;
+  static const int _keepPosters = 10;
+  static const int _keepBlurs = 10;
 
   void setActiveTheme(WallpaperTheme theme) {
     if (theme.assetPath.isEmpty) return;
@@ -77,13 +80,13 @@ class ThemeBlurCache extends ChangeNotifier {
 
   ui.Image? posterOf(String assetPath) => _posters[assetPath];
   ui.Image? blurredOf(String assetPath, ThemeBlurPreset preset) =>
-      preset == ThemeBlurPreset.poster ? _posters[assetPath] : _bakedBlurs['$assetPath|${preset.name}'];
+      preset == ThemeBlurPreset.poster ? _posters[assetPath] : _bakedBlurs['$assetPath::${preset.name}'];
 
   Future<void> prewarmThemes(Iterable<WallpaperTheme> themes) async {
     int count = 0;
     for (final t in themes) {
       if (t.assetPath.isEmpty) continue;
-      if (++count > 6) break;
+      if (++count > 4) break;
       unawaited(ensurePoster(t.assetPath));
     }
   }
@@ -96,15 +99,15 @@ class ThemeBlurCache extends ChangeNotifier {
       if (oldKey.isEmpty) break;
       final oldImg = _posters.remove(oldKey);
       if (oldImg != null) {
-        Future.delayed(const Duration(seconds: 3), oldImg.dispose);
+        Future.delayed(const Duration(seconds: 2), oldImg.dispose);
       }
     }
     while (_bakedBlurs.length > _keepBlurs) {
-      final oldKey = _bakedBlurs.keys.firstWhere((k) => !k.startsWith(_activeAssetPath), orElse: () => '');
+      final oldKey = _bakedBlurs.keys.firstWhere((k) => !k.startsWith('$_activeAssetPath::'), orElse: () => '');
       if (oldKey.isEmpty) break;
       final oldImg = _bakedBlurs.remove(oldKey);
       if (oldImg != null) {
-        Future.delayed(const Duration(seconds: 3), oldImg.dispose);
+        Future.delayed(const Duration(seconds: 2), oldImg.dispose);
       }
     }
   }
@@ -128,7 +131,7 @@ class ThemeBlurCache extends ChangeNotifier {
   Future<ui.Image?> ensureBlurred(String assetPath, ThemeBlurPreset preset) {
     if (assetPath.isEmpty) return SynchronousFuture(null);
     if (preset == ThemeBlurPreset.poster) return ensurePoster(assetPath);
-    final key = '$assetPath|${preset.name}';
+    final key = '$assetPath::${preset.name}';
     final hit = _bakedBlurs.remove(key);
     if (hit != null) {
       _bakedBlurs[key] = hit;
@@ -147,15 +150,15 @@ class ThemeBlurCache extends ChangeNotifier {
     final src = await ensurePoster(assetPath);
     if (src == null) return null;
     try {
-      const int targetW = 240;
-      final int targetH = math.max(135, ((src.height * targetW) / math.max(1, src.width)).round());
+      const int targetW = 360;
+      final int targetH = math.max(1, ((src.height * targetW) / math.max(1, src.width)).round());
       final double scale = targetW / math.max(240.0, src.width.toDouble());
       final double baseSigma = switch (preset) {
         ThemeBlurPreset.poster => 0.0,
         ThemeBlurPreset.scrim => VBlur.medium,
         ThemeBlurPreset.galleryRoom => 16.0,
         ThemeBlurPreset.galleryGlow => 32.0,
-        ThemeBlurPreset.ambient => 22.0,
+        ThemeBlurPreset.ambient => 20.0,
       };
       final double effSigma = math.max(4.0, baseSigma * scale * 2.2);
 
@@ -211,8 +214,9 @@ class ThemeBlurCache extends ChangeNotifier {
       final data = await ThemeMediaAssetBundle.instance.load(assetPath);
       if (data.lengthInBytes == 0) return null;
       final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1280);
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
       final frame = await codec.getNextFrame();
+      codec.dispose();
       final img = frame.image;
       _posters[assetPath] = img;
       _evictOld();

@@ -545,7 +545,7 @@ class VOrnamentRail extends StatelessWidget {
                 tooltip: items[i].label,
                 onTap: dim.contains(i) ? null : () => onSelect(i),
                 child: SizedBox(
-                  width: compact ? 44 : 54,
+                  width: compact ? 52 : 58,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

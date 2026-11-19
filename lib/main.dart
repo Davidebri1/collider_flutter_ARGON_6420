@@ -48,12 +48,12 @@ import 'package:device_preview/device_preview.dart';
 import 'package:device_preview/presets.dart';
 
 Future<void> main() async {
-  final wantDeviceFrame = Uri.base.queryParameters['device'] == '1';
+  final wantDesktop = Uri.base.queryParameters['desktop'] == '1' || Uri.base.queryParameters['frame'] == '0';
   DevicePreviewBindingMixin.latchConfiguration(
     initialSimulation: DevicePresets.iPhone16Pro.resolve(),
   );
   DevicePreview.enable(
-    enabled: wantDeviceFrame,
+    enabled: !wantDesktop,
     padding: const EdgeInsets.all(12),
   );
   WidgetsFlutterBinding.ensureInitialized();
@@ -171,10 +171,10 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   String? _docName;
   String _chatSection = 'search';
 
-  /// The rail ornament shows on the resting canvas and durable work surfaces.
+  /// The rail ornament shows on the resting canvas and durable work surfaces (hidden during full-screen Premium CoverFlow).
   bool get _railVisible {
     if (_browserOpen) return false;
-    const surfaces = {null, 'market', 'themes', 'premium'};
+    const surfaces = {null, 'market', 'themes'};
     return surfaces.contains(_activeDrawer);
   }
 
@@ -1165,13 +1165,14 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         const {'apps', 'settings', 'history', 'upgrade', 'skills', 'consensus'}.contains(_activeDrawer);
     final screenW = MediaQuery.sizeOf(context).width;
     final screenH = MediaQuery.sizeOf(context).height;
-    final availW = screenW - (railVisible ? (isMobile ? 124.0 : 140.0) : 24.0);
+    // On mobile, SideNavRail sits in upper-left negative space so the centered Ticker gets generous width.
+    final availW = screenW - (isMobile ? 20.0 : (railVisible ? 140.0 : 24.0));
     final tickerW = sideBySide
-        ? availW.clamp(260.0, 620.0)
+        ? availW.clamp(280.0, 620.0)
         : (media
-            ? (isMobile ? availW.clamp(260.0, 360.0) : (screenW - (railVisible ? 140.0 : 48.0)).clamp(320.0, 780.0))
-            : availW.clamp(260.0, 420.0));
-    final leftColW = (tickerW * 0.46).clamp(130.0, 260.0);
+            ? (isMobile ? availW.clamp(280.0, 380.0) : (screenW - (railVisible ? 140.0 : 48.0)).clamp(320.0, 780.0))
+            : availW.clamp(280.0, 420.0));
+    final leftColW = (tickerW * 0.45).clamp(136.0, 260.0);
     final tickerH = (screenH * (media && _mediaExpanded ? 0.40 : 0.38)).clamp(230.0, 340.0);
 
     final Widget conversation = AnimatedSwitcher(
@@ -1368,11 +1369,12 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                   width: sideBySide ? tickerW : null,
                                   height: sideBySide ? tickerH : null,
                                   margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 12 : 24)),
-                                  child: VGlass(
-                                    radius: VRadius.card,
-                                    material: VMaterial.resting,
-                                    padding: const EdgeInsets.all(VSpace.xs),
-                                    child: AnimatedSwitcher(
+                                  child: RepaintBoundary(
+                                    child: VGlass(
+                                      radius: VRadius.card,
+                                      material: VMaterial.resting,
+                                      padding: const EdgeInsets.all(VSpace.xs),
+                                      child: AnimatedSwitcher(
                                       duration: const Duration(milliseconds: 220),
                                       reverseDuration: const Duration(milliseconds: 180),
                                       switchInCurve: Curves.easeOutCubic,
@@ -1413,14 +1415,16 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                               : KeyedSubtree(key: const ValueKey('ticker-rows'), child: rows),
                                     ),
                                   ),
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 8),
                             Center(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: availW.clamp(270.0, 340.0)),
-                                child: FloatingPrompt(
+                              child: RepaintBoundary(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: availW.clamp(270.0, 340.0)),
+                                  child: FloatingPrompt(
                                   summoned: _isComposerSummoned,
                                   busy: _busy,
                                   mode: _mode,
@@ -1440,6 +1444,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                   onTuck: () => setState(() => _isComposerSummoned = false),
                                 ),
                               ),
+                            ),
                             ),
                           ],
                         ),
@@ -1585,6 +1590,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         },
                         child: PremiumThemeMarketView(
                           currentTheme: _currentTheme,
+                          active: _activeDrawer == 'premium',
                           onApplyTheme: (theme) => setState(() {
                             _currentTheme = theme;
                             _savedThemeBeforePreview = theme;
@@ -1668,7 +1674,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         key: const ValueKey('drawer-market'),
                         onClose: () => _requestSwitchSurface(null),
                         view: _marketCategory,
-                        onImagine: (t) => _toImageChat(text: t),
+                        onCreate: (t) => _toImageChat(text: t),
                         onRemix: (ref) => _toImageChat(reference: ref),
                       )
                     : const SizedBox.shrink(key: ValueKey('drawer-market-off')),
@@ -1793,13 +1799,15 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               ),
             if (railVisible)
               Positioned(
-                left: 2,
-                bottom: 84,
-                child: IgnorePointer(
-                  ignoring: modalOverlayOpen,
-                  child: ExcludeSemantics(
-                    excluding: modalOverlayOpen,
-                    child: _buildSideNav(isMobile: true),
+                left: 10,
+                top: MediaQuery.paddingOf(context).top + 56,
+                child: RepaintBoundary(
+                  child: IgnorePointer(
+                    ignoring: modalOverlayOpen,
+                    child: ExcludeSemantics(
+                      excluding: modalOverlayOpen,
+                      child: _buildSideNav(isMobile: true),
+                    ),
                   ),
                 ),
               ),
@@ -1808,11 +1816,13 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               Positioned(
                 left: 12,
                 bottom: 84,
-                child: IgnorePointer(
-                  ignoring: modalOverlayOpen,
-                  child: ExcludeSemantics(
-                    excluding: modalOverlayOpen,
-                    child: _buildSideNav(isMobile: false),
+                child: RepaintBoundary(
+                  child: IgnorePointer(
+                    ignoring: modalOverlayOpen,
+                    child: ExcludeSemantics(
+                      excluding: modalOverlayOpen,
+                      child: _buildSideNav(isMobile: false),
+                    ),
                   ),
                 ),
               ),
@@ -1822,7 +1832,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           if (_activeDrawer != 'premium' && _activeDrawer != 'smartgen')
             Builder(builder: (context) {
               final size = MediaQuery.of(context).size;
-              final pos = _musicPos ?? Offset((size.width - 308) / 2, 52);
+              final topSafe = MediaQuery.paddingOf(context).top + 8;
+              final pos = _musicPos ?? Offset((size.width - 308) / 2, isMobile ? topSafe : 52);
               return Positioned(
                 left: pos.dx,
                 top: pos.dy,
@@ -1844,19 +1855,21 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             child: SafeArea(
               top: false,
               child: Center(
-                child: PermanentNavBar(
-                  isComposerSummoned: _isComposerSummoned,
-                  onToggleComposer: _toggleComposer,
-                  onHome: () {
-                    if (_activeDrawer != null) {
-                      _requestSwitchSurface(null);
-                    } else {
-                      _openHomeComposer();
-                    }
-                  },
-                  onApps: () => _openDrawer('apps'),
-                  onSettings: () => _openDrawer('settings'),
-                  activeDrawer: _activeDrawer,
+                child: RepaintBoundary(
+                  child: PermanentNavBar(
+                    isComposerSummoned: _isComposerSummoned,
+                    onToggleComposer: _toggleComposer,
+                    onHome: () {
+                      if (_activeDrawer != null) {
+                        _requestSwitchSurface(null);
+                      } else {
+                        _openHomeComposer();
+                      }
+                    },
+                    onApps: () => _openDrawer('apps'),
+                    onSettings: () => _openDrawer('settings'),
+                    activeDrawer: _activeDrawer,
+                  ),
                 ),
               ),
             ),
