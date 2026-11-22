@@ -48,12 +48,11 @@ import 'package:device_preview/device_preview.dart';
 import 'package:device_preview/presets.dart';
 
 Future<void> main() async {
-  final wantDesktop = Uri.base.queryParameters['desktop'] == '1' || Uri.base.queryParameters['frame'] == '0';
   DevicePreviewBindingMixin.latchConfiguration(
     initialSimulation: DevicePresets.iPhone16Pro.resolve(),
   );
   DevicePreview.enable(
-    enabled: !wantDesktop,
+    enabled: true,
     padding: const EdgeInsets.all(12),
   );
   WidgetsFlutterBinding.ensureInitialized();

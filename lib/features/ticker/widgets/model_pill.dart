@@ -42,8 +42,11 @@ class _ModelPillState extends State<ModelPill> {
     final item = widget.item;
     final active = widget.isActive;
     final waiting = active && item.isStreaming;
-    final name = VType.caption(color: active ? VColors.textPrimary : VColors.textTertiary, weight: FontWeight.w600)
-        .copyWith(fontSize: 11, height: 14 / 11);
+    final accent = item.modelDef.providerColor;
+    final labelTint = active
+        ? (Color.lerp(VColors.textPrimary, accent, widget.isExpanded ? 0.45 : 0.25) ?? VColors.textPrimary)
+        : VColors.textTertiary;
+    final name = VType.caption(color: labelTint, weight: FontWeight.w600).copyWith(fontSize: 11, height: 14 / 11);
     final time = VType.caption(color: VColors.textTertiary, weight: FontWeight.w500).copyWith(fontSize: 11, height: 14 / 11);
     final hasSummary = active && (item.summary.isNotEmpty || waiting);
 
@@ -54,11 +57,15 @@ class _ModelPillState extends State<ModelPill> {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
-          color: widget.isExpanded ? const Color(0x28FFFFFF) : const Color(0x00FFFFFF),
+          color: widget.isExpanded
+              ? accent.withValues(alpha: 0.16)
+              : (active ? accent.withValues(alpha: 0.04) : const Color(0x00FFFFFF)),
           borderRadius: BorderRadius.circular(ModelPill.radius),
           border: Border.all(
-            color: widget.isExpanded ? const Color(0x3DFFFFFF) : const Color(0x00FFFFFF),
-            width: 0.75,
+            color: widget.isExpanded
+                ? accent.withValues(alpha: 0.48)
+                : (active ? accent.withValues(alpha: 0.12) : const Color(0x00FFFFFF)),
+            width: 0.85,
           ),
         ),
         child: Column(
@@ -66,6 +73,18 @@ class _ModelPillState extends State<ModelPill> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active ? accent : accent.withValues(alpha: 0.35),
+                  boxShadow: active
+                      ? [BoxShadow(color: accent.withValues(alpha: widget.isExpanded ? 0.65 : 0.35), blurRadius: widget.isExpanded ? 7 : 4)]
+                      : null,
+                ),
+              ),
               Expanded(child: Text(item.modelDef.label, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: name)),
               if (active && !waiting && item.relativeTime.isNotEmpty) ...[
                 const SizedBox(width: 4),

@@ -34,20 +34,32 @@ class ConsensusRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         child: SizedBox(
           width: double.infinity,
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                text: agree == null ? '–/–' : score,
-                style: VType.caption(color: ink, weight: FontWeight.w700).copyWith(fontSize: 10.5, height: 1.28),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                margin: const EdgeInsets.only(right: 7, top: 1),
+                decoration: BoxDecoration(
+                  color: ink.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(VRadius.full),
+                  border: Border.all(color: ink.withValues(alpha: 0.45), width: 0.75),
+                ),
+                child: Text(
+                  agree == null ? '–/–' : score,
+                  style: VType.caption(color: ink, weight: FontWeight.w700).copyWith(fontSize: 10, height: 1.2),
+                ),
               ),
               if (summary.isNotEmpty)
-                TextSpan(
-                  text: '  $summary',
-                  style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary, fontSize: 10.5, height: 1.28),
+                Expanded(
+                  child: Text(
+                    summary,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary, fontSize: 10.5, height: 1.28),
+                  ),
                 ),
-            ]),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
+            ],
           ),
         ),
       ),

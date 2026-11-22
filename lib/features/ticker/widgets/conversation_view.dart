@@ -192,12 +192,30 @@ class _ConversationViewState extends State<ConversationView> {
                         overflow: TextOverflow.ellipsis,
                         style: VType.headline().copyWith(fontSize: 12.0, height: 15 / 12.0),
                       ),
-                      Text(
-                        item.modelDef.label,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w500).copyWith(fontSize: 10.0),
+                      Row(
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            margin: const EdgeInsets.only(right: 5),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: item.modelDef.providerColor,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              item.modelDef.label,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: VType.caption(
+                                color: Color.lerp(VColors.textSecondary, item.modelDef.providerColor, 0.35) ?? VColors.textSecondary,
+                                weight: FontWeight.w600,
+                              ).copyWith(fontSize: 10.0),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
