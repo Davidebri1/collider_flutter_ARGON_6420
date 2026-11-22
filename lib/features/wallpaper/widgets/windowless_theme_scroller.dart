@@ -59,6 +59,15 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
   }
 
   @override
+  void didUpdateWidget(covariant WindowlessThemeScroller oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentTheme.id != oldWidget.currentTheme.id &&
+        widget.currentTheme.id != _previewed.id) {
+      _select(widget.currentTheme);
+    }
+  }
+
+  @override
   void dispose() {
     _strip.dispose();
     super.dispose();

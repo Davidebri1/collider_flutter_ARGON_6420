@@ -1192,6 +1192,7 @@ TUNING = {
 SETTINGS = (
     "global_system_instruction",
     "custom_option_lists",
+    "form_order",
     "ticker_response_models",
     "consensus_and_smartgen_agents",
     "prompt_modes_configuration",

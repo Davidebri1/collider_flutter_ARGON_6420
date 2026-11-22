@@ -17,41 +17,47 @@ FORM = r"""<!doctype html>
 <link rel="icon" type="image/png" href="/favicon.png">
 <style>
 :root {
-  color-scheme: dark light;
-  --bg: #0f1012;
-  --sidebar: #141518;
-  --surface: #18191d;
-  --surface-hover: #1f2025;
-  --field: #111215;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --text: #f2f3f5;
-  --muted: #9498a1;
-  --faint: #5e626b;
-  --accent: #0a84ff;
-  --accent-soft: rgba(10, 132, 255, 0.14);
-  --green: #30d158;
-  --red: #ff453a;
-  --radius: 8px;
+  color-scheme: light;
+  --bg: #f5f5f7;
+  --sidebar: #ececef;
+  --surface: #ffffff;
+  --surface-hover: #f9f9fb;
+  --field: #f2f2f6;
+  --border: rgba(0, 0, 0, 0.08);
+  --border-strong: rgba(0, 0, 0, 0.16);
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --faint: #8e8e93;
+  --accent: #0066cc;
+  --accent-soft: rgba(0, 102, 204, 0.10);
+  --green: #1f8f47;
+  --red: #d93025;
+  --radius: 10px;
 }
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f5f5f7;
-    --sidebar: #ebebed;
-    --surface: #ffffff;
-    --surface-hover: #f9f9fb;
-    --field: #f2f2f5;
-    --border: rgba(0, 0, 0, 0.08);
-    --border-strong: rgba(0, 0, 0, 0.16);
-    --text: #1d1d1f;
-    --muted: #6e6e73;
-    --faint: #98989d;
-    --accent: #0066cc;
-    --accent-soft: rgba(0, 102, 204, 0.10);
-    --green: #1d9bf0;
-    --red: #d93025;
-  }
+.grip {
+  color: var(--faint);
+  cursor: grab;
+  font-size: 14px;
+  line-height: 1;
+  user-select: none;
+  padding: 2px 4px;
+  border-radius: 4px;
 }
+.grip:hover { color: var(--text); background: var(--field); }
+.is-dragging { opacity: 0.45; }
+.drag-over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.reorder-btns { display: inline-flex; gap: 4px; align-items: center; }
+.reorder-btns button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 2px 6px;
+  line-height: 1.2;
+}
+.reorder-btns button:hover { color: var(--text); border-color: var(--accent); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; padding: 0; }
 body {
@@ -201,7 +207,10 @@ body {
   margin: 0 0 8px 2px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 6px;
+}
+.group-title > span:not(.sec-grip):not(.sec-reorder) {
+  margin-right: auto;
 }
 .pref-group {
   background: var(--surface);
@@ -463,6 +472,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
   <div class="side-footer">
     <div class="save-status" id="where"></div>
     <button type="button" class="btn btn-primary" id="side-save-btn" style="width:100%;padding:7px">Save Changes</button>
+    <button type="button" class="btn" id="reset-order-btn" style="width:100%;font-size:11.5px">Reset Section Order</button>
     <a href="/" class="btn" style="width:100%;text-decoration:none">← Open Collider App</a>
   </div>
 </aside>
@@ -576,6 +586,7 @@ const rawS = C.settings || {};
 const S = {
   global_system_instruction: rawS.global_system_instruction || '',
   custom_option_lists: rawS.custom_option_lists || {},
+  form_order: Array.isArray(rawS.form_order) ? rawS.form_order : [],
   ticker_response_models: Array.isArray(rawS.ticker_response_models) && rawS.ticker_response_models.length
     ? rawS.ticker_response_models
     : (MODEL_CATALOG.slice(0, 11).map(m => ({
@@ -682,8 +693,110 @@ let rows = (C.providers || []).map(r => ({
 document.getElementById('where').textContent = WHERE;
 document.getElementById('port-badge').textContent = hostPort;
 
-// Sidebar Section Navigation & Search Filter
+// Sidebar Section Navigation, Search Filter & Drag-and-Drop Reorder
 let activeSection = 'all';
+const DEFAULT_SECTION_ORDER = ['sec-host', 'sec-keys', 'sec-models', 'sec-agents', 'sec-modes', 'sec-limits', 'sec-browser', 'sec-market'];
+function getSectionOrder() {
+  const saved = Array.isArray(S.form_order) ? S.form_order.filter(id => DEFAULT_SECTION_ORDER.includes(id)) : [];
+  DEFAULT_SECTION_ORDER.forEach(id => { if (!saved.includes(id)) saved.push(id); });
+  return saved;
+}
+function moveArrayItem(arr, from, to) {
+  if (from < 0 || to < 0 || from >= arr.length || to >= arr.length || from === to) return;
+  const [item] = arr.splice(from, 1);
+  arr.splice(to, 0, item);
+}
+function attachSortable(container, selector, onMove) {
+  let dragFrom = null;
+  const items = () => Array.from(container.querySelectorAll(selector));
+  items().forEach(it => {
+    const grip = it.querySelector('.grip');
+    if (grip) {
+      grip.draggable = true;
+      grip.addEventListener('dragstart', e => {
+        dragFrom = items().indexOf(it);
+        it.classList.add('is-dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', 'move'); } catch (_) {}
+        }
+      });
+      grip.addEventListener('dragend', () => {
+        it.classList.remove('is-dragging');
+        items().forEach(x => x.classList.remove('drag-over'));
+        dragFrom = null;
+      });
+    }
+    it.addEventListener('dragover', e => {
+      if (dragFrom !== null && items().indexOf(it) !== dragFrom) {
+        e.preventDefault();
+        e.stopPropagation();
+        it.classList.add('drag-over');
+      }
+    });
+    it.addEventListener('dragleave', () => it.classList.remove('drag-over'));
+    it.addEventListener('drop', e => {
+      if (dragFrom === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      it.classList.remove('drag-over');
+      const to = items().indexOf(it);
+      if (to >= 0 && to !== dragFrom) onMove(dragFrom, to);
+      dragFrom = null;
+    });
+  });
+}
+function applySectionOrder() {
+  const order = getSectionOrder();
+  S.form_order = order;
+  const formEl = document.getElementById('f');
+  const sideNav = document.getElementById('side-nav');
+  const allBtn = sideNav.querySelector('[data-sec="all"]');
+  order.forEach((secId, idx) => {
+    const sec = document.getElementById(secId);
+    const navBtn = sideNav.querySelector(`[data-sec="${secId}"]`);
+    if (sec) {
+      formEl.appendChild(sec);
+      const titleBar = sec.querySelector('.group-title');
+      if (titleBar) {
+        let ctrls = titleBar.querySelector('.sec-reorder');
+        if (!ctrls) {
+          const grip = document.createElement('span');
+          grip.className = 'grip sec-grip';
+          grip.textContent = '⠿';
+          grip.title = 'Drag to reorder section';
+          titleBar.insertBefore(grip, titleBar.firstChild);
+          ctrls = document.createElement('span');
+          ctrls.className = 'reorder-btns sec-reorder';
+          ctrls.style.marginLeft = '8px';
+          ctrls.innerHTML = '<button type="button" class="sec-up" title="Move section up">↑</button><button type="button" class="sec-down" title="Move section down">↓</button>';
+          titleBar.appendChild(ctrls);
+        }
+        ctrls.querySelector('.sec-up').onclick = () => {
+          const o = getSectionOrder();
+          if (idx > 0) { moveArrayItem(o, idx, idx - 1); S.form_order = o; applySectionOrder(); }
+        };
+        ctrls.querySelector('.sec-down').onclick = () => {
+          const o = getSectionOrder();
+          if (idx < o.length - 1) { moveArrayItem(o, idx, idx + 1); S.form_order = o; applySectionOrder(); }
+        };
+      }
+    }
+    if (navBtn) sideNav.appendChild(navBtn);
+  });
+  if (allBtn) sideNav.insertBefore(allBtn, sideNav.firstChild);
+  attachSortable(formEl, '.pref-section', (from, to) => {
+    const o = getSectionOrder();
+    moveArrayItem(o, from, to);
+    S.form_order = o;
+    applySectionOrder();
+  });
+}
+document.getElementById('reset-order-btn').onclick = () => {
+  S.form_order = DEFAULT_SECTION_ORDER.slice();
+  applySectionOrder();
+};
+
 const navButtons = Array.from(document.querySelectorAll('#side-nav .nav-item'));
 const sections = Array.from(document.querySelectorAll('.pref-section'));
 
@@ -1205,15 +1318,40 @@ function drawProviders() {
       drawProviders();
     };
 
+    const grip = document.createElement('span');
+    grip.className = 'grip';
+    grip.textContent = '⠿';
+    grip.title = 'Drag to reorder provider';
+
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'btn btn-icon';
+    upBtn.textContent = '↑';
+    upBtn.title = 'Move provider up';
+    upBtn.disabled = idx === 0;
+    upBtn.onclick = () => { if (idx > 0) { moveArrayItem(rows, idx, idx - 1); drawProviders(); } };
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'btn btn-icon';
+    downBtn.textContent = '↓';
+    downBtn.title = 'Move provider down';
+    downBtn.disabled = idx === rows.length - 1;
+    downBtn.onclick = () => { if (idx < rows.length - 1) { moveArrayItem(rows, idx, idx + 1); drawProviders(); } };
+
+    main.appendChild(grip);
     main.appendChild(pSel);
     main.appendChild(kSel);
     main.appendChild(epInp);
     main.appendChild(editBtn);
+    main.appendChild(upBtn);
+    main.appendChild(downBtn);
     main.appendChild(rmBtn);
     row.appendChild(main);
     row.appendChild(sub);
     box.appendChild(row);
   });
+  attachSortable(box, '.item-row', (f, t) => { moveArrayItem(rows, f, t); drawProviders(); });
 }
 
 // ============================================================================
@@ -1520,6 +1658,28 @@ function drawTickerModels() {
       drawAgents();
     };
 
+    const mGrip = document.createElement('span');
+    mGrip.className = 'grip';
+    mGrip.textContent = '⠿';
+    mGrip.title = 'Drag to reorder model';
+
+    const mUp = document.createElement('button');
+    mUp.type = 'button';
+    mUp.className = 'btn btn-icon';
+    mUp.textContent = '↑';
+    mUp.title = 'Move model up';
+    mUp.disabled = idx === 0;
+    mUp.onclick = () => { if (idx > 0) { moveArrayItem(S.ticker_response_models, idx, idx - 1); drawTickerModels(); drawAgents(); } };
+
+    const mDown = document.createElement('button');
+    mDown.type = 'button';
+    mDown.className = 'btn btn-icon';
+    mDown.textContent = '↓';
+    mDown.title = 'Move model down';
+    mDown.disabled = idx === (S.ticker_response_models || []).length - 1;
+    mDown.onclick = () => { if (idx < S.ticker_response_models.length - 1) { moveArrayItem(S.ticker_response_models, idx, idx + 1); drawTickerModels(); drawAgents(); } };
+
+    main.appendChild(mGrip);
     main.appendChild(colInp);
     main.appendChild(idSel);
     main.appendChild(lblInp);
@@ -1527,12 +1687,15 @@ function drawTickerModels() {
     main.appendChild(viaSel);
     main.appendChild(tmpSel);
     main.appendChild(promptBtn);
+    main.appendChild(mUp);
+    main.appendChild(mDown);
     main.appendChild(rmBtn);
 
     row.appendChild(main);
     row.appendChild(drawer);
     box.appendChild(row);
   });
+  attachSortable(box, '.item-row', (f, t) => { moveArrayItem(S.ticker_response_models, f, t); drawTickerModels(); drawAgents(); });
 }
 
 // ============================================================================
@@ -1579,18 +1742,26 @@ function drawAgents() {
     const ch = document.createElement('span');
     ch.className = 'chip';
     const mc = MODEL_CATALOG.find(x => x.model_id === mid);
-    ch.innerHTML = `<span>${idx + 1}. ${mc ? mc.display_name : mid}</span>`;
+    ch.innerHTML = `<span class="grip" style="padding:0 2px;font-size:12px" title="Drag to reorder">⠿</span><span>${idx + 1}. ${mc ? mc.display_name : mid}</span>`;
     if (idx > 0) {
       const up = document.createElement('button');
       up.type = 'button';
       up.textContent = '↑';
       up.onclick = () => {
-        const t = csa.fallback_judge_model_ids[idx - 1];
-        csa.fallback_judge_model_ids[idx - 1] = csa.fallback_judge_model_ids[idx];
-        csa.fallback_judge_model_ids[idx] = t;
+        moveArrayItem(csa.fallback_judge_model_ids, idx, idx - 1);
         drawAgents();
       };
       ch.appendChild(up);
+    }
+    if (idx < csa.fallback_judge_model_ids.length - 1) {
+      const dn = document.createElement('button');
+      dn.type = 'button';
+      dn.textContent = '↓';
+      dn.onclick = () => {
+        moveArrayItem(csa.fallback_judge_model_ids, idx, idx + 1);
+        drawAgents();
+      };
+      ch.appendChild(dn);
     }
     const rm = document.createElement('button');
     rm.type = 'button';
@@ -1599,6 +1770,7 @@ function drawAgents() {
     ch.appendChild(rm);
     chips.appendChild(ch);
   });
+  attachSortable(chips, '.chip', (f, t) => { moveArrayItem(csa.fallback_judge_model_ids, f, t); drawAgents(); });
 
   const addBar = document.createElement('div');
   addBar.className = 'ctrl-bar';
@@ -2275,6 +2447,7 @@ function renderAll() {
   drawLimits();
   drawBrowserAndStorage();
   drawMarketAndThemes();
+  applySectionOrder();
 }
 renderAll();
 

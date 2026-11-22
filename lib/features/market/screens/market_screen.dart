@@ -21,6 +21,8 @@ import '../../prompt/floating_prompt.dart';
 class MarketScreen extends StatefulWidget {
   final VoidCallback onClose;
   final String view; // 'discover' or 'gallery'
+  final String searchQuery;
+  final String? selectedLookOverride;
   final ValueChanged<String> onCreate;
   final ValueChanged<String> onRemix;
 
@@ -30,6 +32,8 @@ class MarketScreen extends StatefulWidget {
     required this.onCreate,
     required this.onRemix,
     this.view = 'discover',
+    this.searchQuery = '',
+    this.selectedLookOverride,
   });
 
   @override
@@ -334,11 +338,32 @@ class _MarketScreenState extends State<MarketScreen> {
     ];
   }
 
+  @override
+  void didUpdateWidget(covariant MarketScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedLookOverride != oldWidget.selectedLookOverride &&
+        widget.selectedLookOverride != null &&
+        widget.selectedLookOverride!.isNotEmpty) {
+      setState(() => _selectedLook = widget.selectedLookOverride!);
+    }
+  }
+
   List<_Item> get _items {
     final all = _allItems;
     final byView = widget.view == 'gallery' ? [for (final i in all) if (_saved.contains(i.id)) i] : all;
-    if (_selectedLook == 'All Looks') return byView;
-    return [for (final i in byView) if (i.look == _selectedLook) i];
+    final byLook = _selectedLook == 'All Looks'
+        ? byView
+        : [for (final i in byView) if (i.look == _selectedLook) i];
+    final q = widget.searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return byLook;
+    return [
+      for (final i in byLook)
+        if (i.title.toLowerCase().contains(q) ||
+            i.prompt.toLowerCase().contains(q) ||
+            i.look.toLowerCase().contains(q) ||
+            i.model.toLowerCase().contains(q))
+          i,
+    ];
   }
 
   Future<void> _toggleSaveId(String id) async {

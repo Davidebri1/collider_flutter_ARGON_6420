@@ -99,12 +99,10 @@ class _FloatingPromptState extends State<FloatingPrompt> {
     if (!mounted) return;
     if (_options == open) return;
     setState(() => _options = open);
-    if (!widget.embedded) {
-      if (open) {
-        _trayCtrl.show();
-      } else {
-        _trayCtrl.hide();
-      }
+    if (open) {
+      _trayCtrl.show();
+    } else {
+      _trayCtrl.hide();
     }
   }
 
@@ -221,7 +219,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
   Widget _open({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
     final chosen = <Widget>[
-      if (!embedded && cont.isNotEmpty && widget.onNewConversation != null)
+      if (cont.isNotEmpty && widget.onNewConversation != null)
         VChip(
           label: 'Continuing: ${cont.length > 22 ? "${cont.substring(0, 21)}…" : cont}  ×',
           selected: true,
@@ -257,14 +255,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
               ),
             ),
           ),
-        if (embedded)
-          AnimatedSize(
-            duration: VMotion.base,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.bottomCenter,
-            child: _options ? _optionRows(embedded: true) : const SizedBox(width: double.infinity),
-          ),
-        if ((embedded ? !_options : true) && chosen.isNotEmpty)
+        if (chosen.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 5),
             child: Wrap(spacing: 5, runSpacing: 5, children: chosen),
@@ -273,55 +264,46 @@ class _FloatingPromptState extends State<FloatingPrompt> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (embedded)
-              VCircleButton(
-                icon: _options ? Icons.close_rounded : Icons.add_rounded,
-                size: 28,
-                selected: true,
-                tooltip: 'Options',
-                onTap: () => _setOptions(!_options),
-              )
-            else
-              OverlayPortal(
-                controller: _trayCtrl,
-                overlayChildBuilder: (_) => Positioned(
-                  left: 0,
-                  top: 0,
-                  child: CompositedTransformFollower(
-                    link: _plusLink,
-                    showWhenUnlinked: false,
-                    targetAnchor: Alignment.topLeft,
-                    followerAnchor: Alignment.bottomLeft,
-                    offset: const Offset(0, -10),
-                    child: TapRegion(
-                      groupId: _trayGroup,
-                      onTapOutside: (_) => _setOptions(false),
-                      child: SizedBox(
-                        width: 192,
-                        child: VGlass(
-                          radius: 16,
-                          material: VMaterial.elevated,
-                          padding: const EdgeInsets.all(4),
-                          child: _optionRows(embedded: false),
-                        ),
+            OverlayPortal(
+              controller: _trayCtrl,
+              overlayChildBuilder: (_) => Positioned(
+                left: 0,
+                top: 0,
+                child: CompositedTransformFollower(
+                  link: _plusLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.topLeft,
+                  followerAnchor: Alignment.bottomLeft,
+                  offset: const Offset(0, -10),
+                  child: TapRegion(
+                    groupId: _trayGroup,
+                    onTapOutside: (_) => _setOptions(false),
+                    child: SizedBox(
+                      width: 192,
+                      child: VGlass(
+                        radius: 16,
+                        material: VMaterial.elevated,
+                        padding: const EdgeInsets.all(4),
+                        child: _optionRows(embedded: false),
                       ),
                     ),
                   ),
                 ),
-                child: CompositedTransformTarget(
-                  link: _plusLink,
-                  child: TapRegion(
-                    groupId: _trayGroup,
-                    child: VCircleButton(
-                      icon: _options ? Icons.close_rounded : Icons.add_rounded,
-                      size: 30,
-                      selected: true,
-                      tooltip: 'Options',
-                      onTap: () => _setOptions(!_options),
-                    ),
+              ),
+              child: CompositedTransformTarget(
+                link: _plusLink,
+                child: TapRegion(
+                  groupId: _trayGroup,
+                  child: VCircleButton(
+                    icon: _options ? Icons.close_rounded : Icons.add_rounded,
+                    size: embedded ? 28 : 30,
+                    selected: true,
+                    tooltip: 'Options',
+                    onTap: () => _setOptions(!_options),
                   ),
                 ),
               ),
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: VRecessed(

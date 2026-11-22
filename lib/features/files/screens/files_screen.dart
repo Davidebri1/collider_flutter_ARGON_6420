@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../services/empirical_document_processor.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/audio/generated_songs.dart';
 import '../../../core/audio/music_player.dart';
@@ -533,14 +534,38 @@ class _FilesScreenState extends State<FilesScreen> {
               constraints: BoxConstraints(maxHeight: DetailView.zoneHeight(ctx)),
               child: FutureBuilder<String>(
                 future: _api.fileText(f),
-                builder: (_, snap) => VFadeScroll(
-                  fade: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 26),
-                  child: SelectableText(
-                    snap.data ?? '',
-                    style: VType.body().copyWith(fontSize: 11, height: 1.5, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 14)]),
-                  ),
-                ),
+                builder: (_, snap) {
+                  final raw = snap.data ?? '';
+                  final parsed = raw.isNotEmpty
+                      ? EmpiricalDocumentProcessor.ingestContent(filename: f.name, rawContent: raw)
+                      : null;
+                  return VFadeScroll(
+                    fade: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 26),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (parsed != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: VGlass(
+                              material: VMaterial.elevated,
+                              radius: 10,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Text(
+                                '${parsed['format']} • ${parsed['summary']}',
+                                style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w500).copyWith(fontSize: 10),
+                              ),
+                            ),
+                          ),
+                        SelectableText(
+                          raw,
+                          style: VType.body().copyWith(fontSize: 11, height: 1.5, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 14)]),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           _ => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -592,11 +617,38 @@ class _FilesScreenState extends State<FilesScreen> {
     if (f.kind == 'text') {
       return FutureBuilder<String>(
         future: _api.fileText(f),
-        builder: (_, snap) => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          physics: const BouncingScrollPhysics(),
-          child: SelectableText(snap.data ?? '', style: _N.text(11, FontWeight.w400, _N.label, height: 1.5)),
-        ),
+        builder: (_, snap) {
+          final raw = snap.data ?? '';
+          final parsed = raw.isNotEmpty
+              ? EmpiricalDocumentProcessor.ingestContent(filename: f.name, rawContent: raw)
+              : null;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (parsed != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: VColors.fillCell,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: VColors.borderSubtle, width: 0.5),
+                      ),
+                      child: Text(
+                        '${parsed['format']} • ${parsed['summary']}',
+                        style: _N.text(10.5, FontWeight.w500, _N.label),
+                      ),
+                    ),
+                  ),
+                SelectableText(raw, style: _N.text(11, FontWeight.w400, _N.label, height: 1.5)),
+              ],
+            ),
+          );
+        },
       );
     }
     return Center(

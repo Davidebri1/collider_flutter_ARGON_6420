@@ -773,7 +773,7 @@ class VChip extends StatelessWidget {
   }
 }
 
-/// Recessed capsule search field using CupertinoSearchTextField styling.
+/// Recessed capsule search field with stable suffix layout on Flutter Web.
 class VSearchField extends StatelessWidget {
   final TextEditingController? controller;
   final String hint;
@@ -786,20 +786,50 @@ class VSearchField extends StatelessWidget {
     return VRecessed(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: VSpace.xs),
-      child: Center(
-        child: CupertinoSearchTextField(
-          controller: controller,
-          onChanged: onChanged,
-          placeholder: hint,
-          backgroundColor: Colors.transparent,
-          itemColor: VColors.textTertiary,
-          itemSize: 16,
-          prefixIcon: const Icon(Icons.search_rounded, size: 16, color: VColors.textTertiary),
-          suffixIcon: const Icon(Icons.cancel_rounded, size: 16, color: VColors.textTertiary),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          style: VType.callout(weight: FontWeight.w400),
-          placeholderStyle: VType.callout(color: VColors.textTertiary, weight: FontWeight.w400),
-        ),
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          const Icon(Icons.search_rounded, size: 16, color: VColors.textTertiary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              cursorColor: VColors.textPrimary,
+              style: VType.callout(weight: FontWeight.w400),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: VType.callout(color: VColors.textTertiary, weight: FontWeight.w400),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              ),
+            ),
+          ),
+          if (controller != null)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller!,
+              builder: (_, val, __) {
+                final hasText = val.text.isNotEmpty;
+                return IgnorePointer(
+                  ignoring: !hasText,
+                  child: Opacity(
+                    opacity: hasText ? 1.0 : 0.0,
+                    child: VPress(
+                      onTap: () {
+                        controller!.clear();
+                        onChanged?.call('');
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.cancel_rounded, size: 15, color: VColors.textTertiary),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }

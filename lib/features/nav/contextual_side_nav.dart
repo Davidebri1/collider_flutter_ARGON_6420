@@ -1,11 +1,14 @@
+import '../../core/api/collider_api.dart';
 import '../../core/drafts.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../../core/vision/vision_kit.dart';
 import '../../models/model_def.dart';
+import '../../models/theme_def.dart';
 import '../../models/ticker_item.dart';
 import '../browser/models/browser_tab.dart';
 import '../drawers/history_drawer.dart';
+import '../smartgen/models/smartgen_models.dart';
 
 enum ActiveWorkSurface {
   chat,
@@ -42,27 +45,42 @@ class ContextualSideNav extends StatefulWidget {
   // Smart Gen props
   final String activeSmartGenView;
   final String activeSmartGenBoardType;
+  final List<SmartCard> smartGenCards;
   final ValueChanged<String>? onSelectSmartGenView;
   final ValueChanged<String>? onSelectSmartGenBoardType;
+  final ValueChanged<String>? onSelectSmartGenCardId;
 
   // Market props
   final String activeMarketCategory;
   final ValueChanged<String>? onSelectMarketCategory;
+  final ValueChanged<String>? onMarketSearchChanged;
 
   // Themes props
   final String activeThemeSection;
+  final List<WallpaperTheme> themesList;
+  final WallpaperTheme? currentTheme;
   final ValueChanged<String>? onSelectThemeSection;
+  final ValueChanged<WallpaperTheme>? onSelectTheme;
 
   // Browser props
   final List<BrowserTab>? browserTabs;
   final String? activeBrowserTabId;
+  final String browserSearchEngine;
   final ValueChanged<String>? onSelectBrowserTab;
   final ValueChanged<String>? onCloseBrowserTab;
+  final ValueChanged<String>? onSelectBrowserSearchEngine;
+  final ValueChanged<String>? onBrowserWebSearch;
   final VoidCallback? onClearBrowserCache;
 
   // Files props
   final String activeFilesCategory;
+  final List<ColliderFile> filesList;
   final ValueChanged<String>? onSelectFilesCategory;
+  final ValueChanged<ColliderFile>? onSelectFile;
+
+  // Live ticker matches for chat search
+  final List<TickerItem> tickerItems;
+  final ValueChanged<String>? onSelectTickerModel;
 
   final ValueChanged<ActiveWorkSurface>? onRequestSwitchSurface;
   final VoidCallback onPaneInteraction;
@@ -86,19 +104,32 @@ class ContextualSideNav extends StatefulWidget {
     this.chatSection = 'history',
     this.activeSmartGenView = 'cards',
     this.activeSmartGenBoardType = 'kanban',
+    this.smartGenCards = const [],
     this.onSelectSmartGenView,
     this.onSelectSmartGenBoardType,
+    this.onSelectSmartGenCardId,
     this.activeMarketCategory = 'discover',
     this.onSelectMarketCategory,
+    this.onMarketSearchChanged,
     this.activeThemeSection = 'gallery',
+    this.themesList = const [],
+    this.currentTheme,
     this.onSelectThemeSection,
+    this.onSelectTheme,
     this.browserTabs,
     this.activeBrowserTabId,
+    this.browserSearchEngine = 'google',
     this.onSelectBrowserTab,
     this.onCloseBrowserTab,
+    this.onSelectBrowserSearchEngine,
+    this.onBrowserWebSearch,
     this.onClearBrowserCache,
     this.activeFilesCategory = 'all',
+    this.filesList = const [],
     this.onSelectFilesCategory,
+    this.onSelectFile,
+    this.tickerItems = const [],
+    this.onSelectTickerModel,
     this.onRequestSwitchSurface,
     required this.onPaneInteraction,
     this.onClose,
@@ -226,12 +257,35 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
 
   Widget _chat() {
     if (widget.chatSection == 'models') return _models();
+    final q = _chatQuery.toLowerCase().trim();
+    final liveMatches = q.isEmpty
+        ? const <TickerItem>[]
+        : widget.tickerItems
+            .where((t) =>
+                t.modelDef.label.toLowerCase().contains(q) ||
+                t.summary.toLowerCase().contains(q) ||
+                t.conversation.any((m) => m.text.toLowerCase().contains(q)))
+            .toList();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Search threads & answers…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 4),
+        if (liveMatches.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: Text('Live Ticker', style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w600)),
+          ),
+          for (final t in liveMatches.take(4))
+            VSidebarItem(
+              icon: Icons.bolt_rounded,
+              label: '${t.modelDef.label}: ${t.summary}',
+              selected: widget.expandedModelId == t.modelDef.id,
+              onTap: () => widget.onSelectTickerModel?.call(t.modelDef.id),
+            ),
+          const Divider(height: 6, color: VColors.borderLight),
+        ],
         Flexible(child: _history()),
       ],
     );
@@ -349,10 +403,19 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
       ('us_map', 'US Map'),
       ('world_map', 'World Map'),
     ];
+    final matchingCards = q.isEmpty
+        ? widget.smartGenCards.take(5).toList()
+        : widget.smartGenCards
+            .where((c) =>
+                c.title.toLowerCase().contains(q) ||
+                c.assignee.toLowerCase().contains(q) ||
+                c.values.values.any((v) => v.toString().toLowerCase().contains(q)) ||
+                c.tags.any((t) => t.toLowerCase().contains(q)))
+            .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search Smart Gen…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Search cards, tags, views…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 6),
         Expanded(
           child: EdgeFade(
@@ -360,6 +423,20 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
             child: ListView(
               physics: const BouncingScrollPhysics(),
               children: [
+                if (matchingCards.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(q.isEmpty ? 'Recent Cards' : 'Matching Cards (${matchingCards.length})', style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w600)),
+                  ),
+                  for (final c in matchingCards.take(8))
+                    VSidebarItem(
+                      icon: Icons.sticky_note_2_outlined,
+                      label: c.title,
+                      selected: false,
+                      onTap: () => widget.onSelectSmartGenCardId?.call(c.id),
+                    ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: VSpace.xs), child: Divider(height: 0.5, color: VColors.borderLight)),
+                ],
                 for (final v in views)
                   if (q.isEmpty || v.$2.toLowerCase().contains(q))
                     VSidebarItem(
@@ -389,10 +466,19 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
   Widget _market() {
     final q = _chatQuery.toLowerCase().trim();
     const views = [('discover', 'Discover', Icons.explore_outlined), ('gallery', 'My Gallery', Icons.collections_outlined)];
+    const looks = ['All Looks', 'Cinematic', 'Architectural', 'Iridescent Glass', 'Bioluminescent', 'Editorial Art'];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search Discover…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(
+          controller: _chatSearchCtrl,
+          hint: 'Search Discover prompts & looks…',
+          height: 32,
+          onChanged: (v) {
+            setState(() => _chatQuery = v);
+            widget.onMarketSearchChanged?.call(v);
+          },
+        ),
         const SizedBox(height: 6),
         Expanded(
           child: ListView(
@@ -405,6 +491,15 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
                     label: v.$2,
                     selected: widget.activeMarketCategory == v.$1,
                     onTap: () => widget.onSelectMarketCategory?.call(v.$1),
+                  ),
+              const Padding(padding: EdgeInsets.symmetric(vertical: VSpace.xs), child: Divider(height: 0.5, color: VColors.borderLight)),
+              for (final lk in looks)
+                if (q.isEmpty || lk.toLowerCase().contains(q))
+                  VSidebarItem(
+                    icon: Icons.auto_awesome_outlined,
+                    label: lk,
+                    selected: false,
+                    onTap: () => widget.onMarketSearchChanged?.call(lk == 'All Looks' ? '' : lk),
                   ),
             ],
           ),
@@ -420,24 +515,41 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
       ('gallery', 'Theme Gallery', Icons.collections_rounded),
       ('premium', 'Premium Theme Market', Icons.workspace_premium_rounded),
     ];
+    final matches = [
+      for (final t in widget.themesList)
+        if (q.isEmpty || t.name.toLowerCase().contains(q) || t.collection.toLowerCase().contains(q)) t,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search Themes…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Search wallpapers & packs…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 6),
         Expanded(
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            children: [
-              for (final s in sections)
-                if (q.isEmpty || s.$2.toLowerCase().contains(q))
-                  VSidebarItem(
-                    icon: s.$3,
-                    label: s.$2,
-                    selected: widget.activeThemeSection == s.$1,
-                    onTap: () => widget.onSelectThemeSection?.call(s.$1),
-                  ),
-            ],
+          child: EdgeFade(
+            fadeHeight: 10,
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              children: [
+                for (final s in sections)
+                  if (q.isEmpty || s.$2.toLowerCase().contains(q))
+                    VSidebarItem(
+                      icon: s.$3,
+                      label: s.$2,
+                      selected: widget.activeThemeSection == s.$1,
+                      onTap: () => widget.onSelectThemeSection?.call(s.$1),
+                    ),
+                if (matches.isNotEmpty) ...[
+                  const Padding(padding: EdgeInsets.symmetric(vertical: VSpace.xs), child: Divider(height: 0.5, color: VColors.borderLight)),
+                  for (final t in matches)
+                    VSidebarItem(
+                      icon: Icons.wallpaper_rounded,
+                      label: t.name,
+                      selected: widget.currentTheme?.id == t.id,
+                      onTap: () => widget.onSelectTheme?.call(t),
+                    ),
+                ],
+              ],
+            ),
           ),
         ),
       ],
@@ -450,29 +562,45 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
     final tabs = (widget.browserTabs ?? const <BrowserTab>[])
         .where((t) => q.isEmpty || t.title.toLowerCase().contains(q) || t.url.toLowerCase().contains(q))
         .toList();
+    const engines = [('google', 'Google'), ('duckduckgo', 'DuckDuckGo'), ('bing', 'Bing')];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search Tabs…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Search tabs or web…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 6),
         Expanded(
-          child: tabs.isEmpty
-              ? const SizedBox.shrink()
-              : ListView(
-                  physics: const BouncingScrollPhysics(),
-                  children: [
-                    for (final t in tabs)
-                      VSidebarItem(
-                        icon: t.isModelAssigned ? Icons.terminal_rounded : Icons.person_outline_rounded,
-                        label: t.title.isEmpty ? t.url : t.title,
-                        selected: widget.activeBrowserTabId == t.id,
-                        onTap: () => widget.onSelectBrowserTab?.call(t.id),
-                        trailing: widget.onCloseBrowserTab == null
-                            ? null
-                            : VCircleButton(icon: Icons.close_rounded, size: 24, tooltip: 'Close tab', onTap: () => widget.onCloseBrowserTab!(t.id)),
-                      ),
-                  ],
+          child: ListView(
+            physics: const BouncingScrollPhysics(),
+            children: [
+              if (q.isNotEmpty && widget.onBrowserWebSearch != null)
+                VSidebarItem(
+                  icon: Icons.travel_explore_rounded,
+                  label: 'Web search: $_chatQuery',
+                  selected: true,
+                  onTap: () => widget.onBrowserWebSearch!(_chatQuery.trim()),
                 ),
+              for (final t in tabs)
+                VSidebarItem(
+                  icon: t.isModelAssigned ? Icons.terminal_rounded : Icons.person_outline_rounded,
+                  label: t.title.isEmpty ? t.url : t.title,
+                  selected: widget.activeBrowserTabId == t.id,
+                  onTap: () => widget.onSelectBrowserTab?.call(t.id),
+                  trailing: widget.onCloseBrowserTab == null
+                      ? null
+                      : VCircleButton(icon: Icons.close_rounded, size: 24, tooltip: 'Close tab', onTap: () => widget.onCloseBrowserTab!(t.id)),
+                ),
+              if (widget.onSelectBrowserSearchEngine != null) ...[
+                const Padding(padding: EdgeInsets.symmetric(vertical: VSpace.xs), child: Divider(height: 0.5, color: VColors.borderLight)),
+                for (final e in engines)
+                  VSidebarItem(
+                    icon: Icons.search_rounded,
+                    label: '${e.$2} Engine',
+                    selected: widget.browserSearchEngine == e.$1,
+                    onTap: () => widget.onSelectBrowserSearchEngine!(e.$1),
+                  ),
+              ],
+            ],
+          ),
         ),
       ],
     );
@@ -482,24 +610,48 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
   Widget _files() {
     final q = _chatQuery.toLowerCase().trim();
     const categories = ['All', 'Documents', 'Code', 'Images', 'Audio', 'Video', 'Artifacts'];
+    final matchedFiles = q.isEmpty
+        ? widget.filesList.take(8).toList()
+        : widget.filesList
+            .where((f) =>
+                f.name.toLowerCase().contains(q) ||
+                f.kind.toLowerCase().contains(q) ||
+                f.source.toLowerCase().contains(q) ||
+                f.model.toLowerCase().contains(q))
+            .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search Files…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Search files by name or model…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 6),
         Expanded(
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            children: [
-              for (final c in categories)
-                if (q.isEmpty || c.toLowerCase().contains(q))
-                  VSidebarItem(
-                    icon: Icons.folder_rounded,
-                    label: c,
-                    selected: widget.activeFilesCategory.toLowerCase() == c.toLowerCase(),
-                    onTap: () => widget.onSelectFilesCategory?.call(c.toLowerCase()),
-                  ),
-            ],
+          child: EdgeFade(
+            fadeHeight: 10,
+            child: ListView(
+              physics: const BouncingScrollPhysics(),
+              children: [
+                if (matchedFiles.isNotEmpty) ...[
+                  for (final f in matchedFiles.take(10))
+                    VSidebarItem(
+                      icon: f.kind == 'image'
+                          ? Icons.image_outlined
+                          : (f.kind == 'audio' ? Icons.music_note_rounded : Icons.description_outlined),
+                      label: f.name,
+                      selected: false,
+                      onTap: () => widget.onSelectFile?.call(f),
+                    ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: VSpace.xs), child: Divider(height: 0.5, color: VColors.borderLight)),
+                ],
+                for (final c in categories)
+                  if (q.isEmpty || c.toLowerCase().contains(q))
+                    VSidebarItem(
+                      icon: Icons.folder_rounded,
+                      label: c,
+                      selected: widget.activeFilesCategory.toLowerCase() == c.toLowerCase(),
+                      onTap: () => widget.onSelectFilesCategory?.call(c.toLowerCase()),
+                    ),
+              ],
+            ),
           ),
         ),
       ],

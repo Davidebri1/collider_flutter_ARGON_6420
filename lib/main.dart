@@ -170,6 +170,11 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   bool _musicHeldForVoice = false;
   String? _docName;
   String _chatSection = 'search';
+  String _marketSearchQuery = '';
+  String _smartGenSearchQuery = '';
+  String? _smartGenHighlightCardId;
+  String _browserSearchEngine = 'google';
+  List<ColliderFile> _cachedFiles = const [];
 
   /// The rail ornament shows on the resting canvas and durable work surfaces (hidden during full-screen Premium CoverFlow).
   bool get _railVisible {
@@ -219,9 +224,6 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     _initializeTickerItems();
     _initializeHistorySessions();
     _initializeBrowserTabs();
-    if (_selectedModelIds.isNotEmpty) {
-      _expandedModelIds.add(_selectedModelIds.first);
-    }
     _boot();
     if (qp['zoom'] == '1' && _tickerItems.isNotEmpty) {
       _zoomedMessage = _tickerItems.first.conversation.last;
@@ -249,6 +251,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   }
 
   String _ago(DateTime t) {
+    if (t.year <= 1971) return 'Saved';
     final d = DateTime.now().difference(t);
     if (d.inMinutes < 1) return 'just now';
     if (d.inHours < 1) return '${d.inMinutes}m ago';
@@ -260,7 +263,12 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   Future<void> _boot() async {
     final ok = await ColliderApi.instance.loadRoster();
     if (!mounted || !ok) return;
-    ColliderApi.instance.files();
+    ColliderApi.instance.files().then((map) {
+      if (!mounted) return;
+      setState(() {
+        _cachedFiles = [for (final list in map.values) ...list];
+      });
+    });
     SmartGenStore.instance.syncAutonomousCards();
     final seen = <String>{};
     final live = <String>[
@@ -945,6 +953,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           initialTabId: tabId,
           tabs: _browserTabs,
           incognito: _incognito,
+          searchEngine: _browserSearchEngine,
+          onSearchEngineChanged: (e) => setState(() => _browserSearchEngine = e),
           onTabUpdated: (updated) {
             setState(() {
               final idx = _browserTabs.indexWhere((t) => t.id == updated.id);
@@ -962,6 +972,12 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       if (mounted) setState(() => _browserOpen = false);
     });
   }
+
+  String _searchEngineUrl(String q) => switch (_browserSearchEngine) {
+        'duckduckgo' => 'https://duckduckgo.com/?q=${Uri.encodeComponent(q)}',
+        'bing' => 'https://www.bing.com/search?q=${Uri.encodeComponent(q)}',
+        _ => 'https://www.google.com/search?q=${Uri.encodeComponent(q)}',
+      };
 
   bool _locked(WallpaperTheme t) => ThemePackStore.instance.priceFor(t) != null && !ThemePackStore.instance.isUnlocked(t.id);
 
@@ -990,7 +1006,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       direction: (isMobile && _activeDrawer == null) ? Axis.horizontal : Axis.vertical,
       onSelect: (key) {
         if (key == 'search') {
-          togglePanel(() => _chatSection = 'search', _chatSection == 'search');
+          togglePanel(() {
+            if (surface == ActiveWorkSurface.chat) _chatSection = 'search';
+          }, surface != ActiveWorkSurface.chat || _chatSection == 'search');
           return;
         }
         switch (surface) {
@@ -1023,7 +1041,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               _activeDrawer = key == 'gallery' ? 'themes' : key;
             });
           case ActiveWorkSurface.browser:
-            break;
+            if (key == 'tabs' || key == 'engine') {
+              togglePanel(() {}, false);
+            }
           case ActiveWorkSurface.files:
             setState(() {
               _isMobileSideNavOpen = false;
@@ -1061,13 +1081,37 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             onSelectSession: (sess) => _loadAndExpandSession(sess),
             onOpenConsensus: () => _requestSwitchSurface('consensus'),
             onNewConversation: _newConversation,
+            tickerItems: _tickerItems,
+            onSelectTickerModel: (id) {
+              setState(() {
+                _isMobileSideNavOpen = false;
+                _userClosedSideBySide = false;
+                _expandedModelIds
+                  ..clear()
+                  ..add(id);
+              });
+            },
             activeSmartGenView: _smartGenView,
             activeSmartGenBoardType: _smartGenBoardType,
+            smartGenCards: SmartGenStore.instance.allCards,
             onSelectSmartGenView: (v) => setState(() => _smartGenView = v),
             onSelectSmartGenBoardType: (b) => setState(() => _smartGenBoardType = b),
+            onSelectSmartGenCardId: (cid) {
+              setState(() {
+                _isMobileSideNavOpen = false;
+                _smartGenHighlightCardId = cid;
+                _smartGenSearchQuery = '';
+              });
+            },
             activeMarketCategory: _marketCategory,
             onSelectMarketCategory: (c) => setState(() => _marketCategory = c),
+            onMarketSearchChanged: (q) => setState(() => _marketSearchQuery = q),
             activeThemeSection: _themeSection,
+            themesList: [
+              ...WallpaperCatalog.freeThemes,
+              ...WallpaperCatalog.premiumThemes,
+            ],
+            currentTheme: _currentTheme,
             onSelectThemeSection: (s) {
               setState(() {
                 _themeSection = s;
@@ -1078,11 +1122,39 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 }
               });
             },
+            onSelectTheme: (t) {
+              setState(() {
+                _currentTheme = t;
+                if (!_locked(t)) _savedThemeBeforePreview = t;
+                ThemeBlurCache.instance.setActiveTheme(t);
+              });
+            },
             browserTabs: _browserTabs,
             activeBrowserTabId: 'user_default',
+            browserSearchEngine: _browserSearchEngine,
+            onSelectBrowserTab: (id) {
+              setState(() => _isMobileSideNavOpen = false);
+              _openBrowserForTab(id);
+            },
             onCloseBrowserTab: (id) => setState(() => _browserTabs.removeWhere((t) => t.id == id)),
+            onSelectBrowserSearchEngine: (eng) => setState(() => _browserSearchEngine = eng),
+            onBrowserWebSearch: (q) {
+              final url = _searchEngineUrl(q);
+              setState(() {
+                _isMobileSideNavOpen = false;
+                if (_browserTabs.isNotEmpty) {
+                  _browserTabs[0] = _browserTabs[0].copyWith(url: url, title: q);
+                }
+              });
+              _openBrowserForTab(_browserTabs.isNotEmpty ? _browserTabs.first.id : 'user_default');
+            },
             activeFilesCategory: _filesCategory,
+            filesList: _cachedFiles,
             onSelectFilesCategory: (c) => setState(() => _filesCategory = c),
+            onSelectFile: (f) {
+              setState(() => _isMobileSideNavOpen = false);
+              _openDocument(f.url, f.name);
+            },
             onRequestSwitchSurface: (surface) {
               final target = switch (surface) {
                 ActiveWorkSurface.chat => null,
@@ -1174,8 +1246,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
 
     final rawOpenId = _expandedModelIds.isEmpty ? null : _expandedModelIds.first;
     final TickerItem? openItem = activePills.where((p) => p.modelDef.id == rawOpenId).firstOrNull ??
-        (!_userClosedSideBySide && activePills.isNotEmpty
-            ? (activePills.where((p) => p.conversation.length > 1).firstOrNull ?? activePills.first)
+        (!_userClosedSideBySide && activePills.any((p) => p.conversation.length > 1)
+            ? activePills.where((p) => p.conversation.length > 1).first
             : null);
     final openId = openItem?.modelDef.id;
     final sideBySide = openItem != null && !media;
@@ -1375,108 +1447,133 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                       fit: StackFit.expand,
                       clipBehavior: Clip.none,
                       children: [
-                        // Decoupled Ticker container: fixed anchor above Composer so opening + Options or typing never pushes panels upward.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 112,
-                          child: Center(
-                            child: AnimatedSize(
+                        // Consolidated single Ticker + Composer window anchored cleanly above Permanent Dock (zero dead gap, max wallpaper exposure).
+                        if (media || _tickerItems.isNotEmpty || _isComposerSummoned || _choosing || sideBySide)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 78,
+                            child: Center(
+                              child: AnimatedSize(
                                 duration: const Duration(milliseconds: 240),
+                                reverseDuration: const Duration(milliseconds: 180),
                                 curve: Curves.easeOutCubic,
                                 alignment: Alignment.bottomCenter,
                                 child: Container(
                                   constraints: BoxConstraints(
-                                    maxWidth: tickerW,
-                                    // Capped to <= 34% screen height for demure framing
-                                    maxHeight: tickerH,
+                                    maxWidth: (_tickerItems.isEmpty && !sideBySide && !media && !_choosing)
+                                        ? availW.clamp(256.0, 320.0)
+                                        : tickerW,
+                                    maxHeight: tickerH + (_isComposerSummoned && !sideBySide ? 64.0 : 0.0),
                                   ),
                                   width: sideBySide ? tickerW : null,
                                   height: sideBySide ? tickerH : null,
-                                  margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 28 : 24)),
+                                  margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 24 : 20)),
                                   child: RepaintBoundary(
                                     child: VGlass(
                                       radius: VRadius.card,
                                       material: VMaterial.resting,
                                       padding: const EdgeInsets.all(VSpace.xs),
                                       child: AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 220),
-                                      reverseDuration: const Duration(milliseconds: 180),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      child: media
-                                          ? GenerationsPane(
-                                              key: const ValueKey('ticker-media'),
-                                              aspect: _aspect,
-                                              count: _count,
-                                              onAspect: (a) => setState(() => _aspect = a),
-                                              onCount: (n) => setState(() => _count = n),
-                                              expanded: _mediaExpanded,
-                                              onToggleExpanded: () => setState(() => _mediaExpanded = !_mediaExpanded),
-                                              onRemix: (ref) => _toImageChat(reference: ref),
-                                              refresh: _mediaRefresh,
-                                            )
-                                          : sideBySide
-                                              ? Row(
-                                                  key: const ValueKey('ticker-split'),
-                                                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                                                  children: [
-                                                    SizedBox(width: leftColW, child: Align(alignment: Alignment.topCenter, child: rows)),
-                                                    Container(
-                                                      width: 1,
-                                                      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 18),
-                                                      decoration: const BoxDecoration(
-                                                        gradient: LinearGradient(
-                                                          begin: Alignment.topCenter,
-                                                          end: Alignment.bottomCenter,
-                                                          colors: [Color(0x00FFFFFF), Color(0x24FFFFFF), Color(0x24FFFFFF), Color(0x00FFFFFF)],
-                                                          stops: [0, 0.15, 0.85, 1],
+                                        duration: const Duration(milliseconds: 220),
+                                        reverseDuration: const Duration(milliseconds: 180),
+                                        switchInCurve: Curves.easeOutCubic,
+                                        switchOutCurve: Curves.easeInCubic,
+                                        child: media
+                                            ? GenerationsPane(
+                                                key: const ValueKey('ticker-media'),
+                                                aspect: _aspect,
+                                                count: _count,
+                                                onAspect: (a) => setState(() => _aspect = a),
+                                                onCount: (n) => setState(() => _count = n),
+                                                expanded: _mediaExpanded,
+                                                onToggleExpanded: () => setState(() => _mediaExpanded = !_mediaExpanded),
+                                                onRemix: (ref) => _toImageChat(reference: ref),
+                                                refresh: _mediaRefresh,
+                                              )
+                                            : sideBySide
+                                                ? Row(
+                                                    key: const ValueKey('ticker-split'),
+                                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                    children: [
+                                                      SizedBox(width: leftColW, child: Align(alignment: Alignment.topCenter, child: rows)),
+                                                      Container(
+                                                        width: 1,
+                                                        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 18),
+                                                        decoration: const BoxDecoration(
+                                                          gradient: LinearGradient(
+                                                            begin: Alignment.topCenter,
+                                                            end: Alignment.bottomCenter,
+                                                            colors: [Color(0x00FFFFFF), Color(0x24FFFFFF), Color(0x24FFFFFF), Color(0x00FFFFFF)],
+                                                            stops: [0, 0.15, 0.85, 1],
+                                                          ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 2), child: conversation)),
-                                                  ],
-                                                )
-                                              : KeyedSubtree(key: const ValueKey('ticker-rows'), child: rows),
+                                                      Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 2), child: conversation)),
+                                                    ],
+                                                  )
+                                                : Column(
+                                                    key: const ValueKey('ticker-unified'),
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                    children: [
+                                                      if (_tickerItems.isNotEmpty || _choosing) Flexible(child: rows),
+                                                      if ((_tickerItems.isNotEmpty || _choosing) && _isComposerSummoned)
+                                                        const Padding(
+                                                          padding: EdgeInsets.symmetric(vertical: 5),
+                                                          child: TickerDivider(),
+                                                        ),
+                                                      if (_isComposerSummoned)
+                                                        FloatingPrompt(
+                                                          draftId: 'composer',
+                                                          embedded: true,
+                                                          summoned: true,
+                                                          busy: _busy,
+                                                          mode: _mode,
+                                                          incognito: _incognito,
+                                                          onMode: (m) => setState(() => _mode = m),
+                                                          onIncognito: (v) => setState(() => _incognito = v),
+                                                          onSubmitPrompt: (text, files) => _onSendPrompt(text, files),
+                                                          voice: _voiceChat ? _voicePhase : null,
+                                                          onVoiceChat: _setVoiceChat,
+                                                          onMic: _onMic,
+                                                          continuingTitle: (_tickerItems.isNotEmpty && _currentJobId != null) ? _currentPrompt : null,
+                                                          onNewConversation: _newConversation,
+                                                          onTuck: () => setState(() => _isComposerSummoned = false),
+                                                        )
+                                                      else if (_tickerItems.isNotEmpty) ...[
+                                                        const Padding(
+                                                          padding: EdgeInsets.only(top: 4, bottom: 2),
+                                                          child: TickerDivider(),
+                                                        ),
+                                                        VPress(
+                                                          onTap: _openHomeComposer,
+                                                          tooltip: 'Ask follow-up',
+                                                          child: Padding(
+                                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                                            child: Row(
+                                                              mainAxisAlignment: MainAxisAlignment.center,
+                                                              children: [
+                                                                const Icon(Icons.add_rounded, size: 13, color: VColors.textTertiary),
+                                                                const SizedBox(width: 4),
+                                                                Text(
+                                                                  'Ask…',
+                                                                  style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w500).copyWith(fontSize: 10.5),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ],
+                                                  ),
+                                      ),
                                     ),
                                   ),
-                                  ),
-                                ),
-                              ),
-                          ),
-                        ),
-                        // Independent Home Composer bar anchored below Ticker: + Options open in OverlayPortal without pushing the Ticker.
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 4,
-                          child: Center(
-                            child: RepaintBoundary(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: availW.clamp(248.0, 296.0)),
-                                child: FloatingPrompt(
-                                  summoned: _isComposerSummoned,
-                                  busy: _busy,
-                                  mode: _mode,
-                                  incognito: _incognito,
-                                  onMode: (m) => setState(() => _mode = m),
-                                  onIncognito: (v) => setState(() => _incognito = v),
-                                  onSubmitPrompt: (text, files) => _onSendPrompt(text, files),
-                                  voice: _voiceChat ? _voicePhase : null,
-                                  onVoiceChat: _setVoiceChat,
-                                  onMic: _onMic,
-                                  continuingTitle: (_tickerItems.isNotEmpty && _currentJobId != null) ? _currentPrompt : null,
-                                  onNewConversation: _newConversation,
-                                  onSummon: () => setState(() {
-                                    _closeAllPanes();
-                                    _isComposerSummoned = true;
-                                  }),
-                                  onTuck: () => setState(() => _isComposerSummoned = false),
                                 ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -1680,6 +1777,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         onClose: () => _requestSwitchSurface(null),
                         isPro: true,
                         isElite: true,
+                        externalSearchQuery: _smartGenSearchQuery,
+                        externalHighlightCardId: _smartGenHighlightCardId,
                       )
                     : const SizedBox.shrink(key: ValueKey('drawer-smartgen-off')),
               ),
@@ -1703,6 +1802,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         key: const ValueKey('drawer-market'),
                         onClose: () => _requestSwitchSurface(null),
                         view: _marketCategory,
+                        searchQuery: _marketSearchQuery,
                         onCreate: (t) => _toImageChat(text: t),
                         onRemix: (ref) => _toImageChat(reference: ref),
                       )
@@ -1893,7 +1993,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                       if (_activeDrawer != null) {
                         _requestSwitchSurface(null);
                       } else {
-                        _openHomeComposer();
+                        _toggleComposer();
                       }
                     },
                     onApps: () => _openDrawer('apps'),
