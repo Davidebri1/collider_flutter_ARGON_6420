@@ -297,10 +297,10 @@ class _FilesScreenState extends State<FilesScreen> {
       const railW = 46.0;
       const railGap = 10.0;
       final winW = compact
-          ? (box.maxWidth - 32 - railW - railGap).clamp(260.0, 640.0)
+          ? (box.maxWidth - 52 - railW - railGap).clamp(252.0, 640.0)
           : (box.maxWidth - 140).clamp(460.0, 880.0);
-      _u = compact ? (winW / 576).clamp(0.48, 0.65) : 0.64;
-      final winH = compact ? size.height * 0.62 : (box.maxHeight * 0.78).clamp(400.0, 640.0);
+      _u = compact ? (winW / 576).clamp(0.46, 0.65) : 0.64;
+      final winH = compact ? size.height * 0.58 : (box.maxHeight * 0.78).clamp(400.0, 640.0);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onClose,

@@ -1002,7 +1002,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       surface: surface,
       activeKey: railKey,
       compact: isMobile,
-      direction: (isMobile && _activeDrawer == null) ? Axis.horizontal : Axis.vertical,
+      direction: Axis.vertical,
       onSelect: (key) {
         if (key == 'search') {
           togglePanel(() {
@@ -1170,13 +1170,13 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         : null;
 
     if (isMobile) {
-      return Column(
+      return Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: _activeDrawer == null ? CrossAxisAlignment.start : CrossAxisAlignment.end,
         children: [
           rail,
           if (drawer != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(width: 8),
             drawer,
           ],
         ],
@@ -1928,7 +1928,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             if (railVisible && _activeDrawer != 'market')
               Positioned(
                 left: 10,
-                top: _activeDrawer == null ? MediaQuery.paddingOf(context).top + 6 : null,
+                top: _activeDrawer == null ? MediaQuery.paddingOf(context).top + 76 : null,
                 bottom: _activeDrawer == null ? null : MediaQuery.paddingOf(context).bottom + 94,
                 child: RepaintBoundary(
                   child: IgnorePointer(

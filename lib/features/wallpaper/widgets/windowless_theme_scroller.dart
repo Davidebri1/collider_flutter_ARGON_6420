@@ -218,7 +218,7 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                 ),
                 child: SizedBox.expand(
                   key: ValueKey(_previewed.assetPath),
-                  child: ThemePosterImage(theme: _previewed, filterQuality: FilterQuality.high),
+                  child: ThemePosterImage(theme: _previewed, filterQuality: FilterQuality.high, adaptiveStageFit: true),
                 ),
               ),
               // Subtle top-to-bottom cinematic vignette for depth

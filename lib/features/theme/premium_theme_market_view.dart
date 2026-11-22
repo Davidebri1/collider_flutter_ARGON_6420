@@ -480,7 +480,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
             valueListenable: frames,
             builder: (_, img, __) => img == null
                 ? _Poster(theme: t)
-                : RawImage(image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+                : NativeStageFrame(image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium, adaptiveStageFit: true),
           );
     return Transform(
       alignment: Alignment.center,
@@ -876,16 +876,17 @@ class _Poster extends StatelessWidget {
       builder: (context, _) {
         final cached = ThemeBlurCache.instance.posterOf(theme.assetPath);
         if (cached != null) {
-          return RawImage(
+          return NativeStageFrame(
             image: cached,
             fit: BoxFit.cover,
             filterQuality: FilterQuality.medium,
+            adaptiveStageFit: true,
           );
         }
         ThemeBlurCache.instance.ensurePoster(theme.assetPath);
         return Image.asset(
           theme.assetPath,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
           frameBuilder: (_, child, frame, sync) => frame == null && !sync ? empty : child,

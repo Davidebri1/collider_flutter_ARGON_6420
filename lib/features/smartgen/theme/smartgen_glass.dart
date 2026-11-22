@@ -51,7 +51,7 @@ class SGGlass {
   static const LinearGradient deepFill = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x59FFFFFF), Color(0x26FFFFFF)],
+    colors: [Color(0xA61E222B), Color(0x8C15181F)],
   );
 
   /// Light frosted card fill (Widgets Board card recipe).

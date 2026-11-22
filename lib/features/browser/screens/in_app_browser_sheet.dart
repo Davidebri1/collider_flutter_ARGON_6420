@@ -312,21 +312,21 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
         Dialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          alignment: Alignment.topCenter,
+          alignment: Alignment.center,
           insetPadding: phone
-              ? const EdgeInsets.fromLTRB(VSpace.md, 52, VSpace.md, 92)
+              ? const EdgeInsets.fromLTRB(26, 60, 26, 92)
               : const EdgeInsets.fromLTRB(VSpace.xl, 44, VSpace.xl, 92),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: BoxConstraints(maxWidth: phone ? 344 : 920),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: phone
                   ? [
                       capsule(Row(children: [Expanded(child: address), const SizedBox(width: 6), closeBtn])),
                       const SizedBox(height: 10),
-                      SizedBox(height: math.max(size.height - 268, 280.0), child: window),
+                      SizedBox(height: (size.height * 0.50).clamp(280.0, 420.0), child: window),
                       const SizedBox(height: 10),
-                      capsule(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [back, forward, share, newTab, tabs, sidebar])),
+                      capsule(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [back, forward, share, newTab, tabs, split, sidebar])),
                     ]
                   : [
                       capsule(Row(children: [

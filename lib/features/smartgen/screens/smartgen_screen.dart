@@ -209,14 +209,20 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
   Widget build(BuildContext context) {
     // On narrow (phone) viewports the component drawer is a slide-over that
     // floats above the board — side-by-side would crush the board to a sliver.
-    final narrow = MediaQuery.of(context).size.width < 600;
+    final size = MediaQuery.of(context).size;
+    final narrow = size.width < 600;
     final drawerOverlay = _drawerKind != null && narrow;
-    return Container(
-      color: Colors.black.withValues(alpha: 0.45),
-      child: SafeArea(
+    final winW = narrow ? (size.width - 52).clamp(290.0, 352.0) : (size.width - 48).clamp(520.0, 960.0);
+    final winH = narrow ? (size.height * 0.62).clamp(390.0, 520.0) : (size.height * 0.72).clamp(440.0, 680.0);
+    return SafeArea(
+      bottom: false,
+      child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: GlassPanel.window(
+          padding: const EdgeInsets.only(top: 16),
+          child: SizedBox(
+            width: winW,
+            height: winH,
+            child: GlassPanel.window(
             child: Stack(
               children: [
                 Row(
@@ -312,6 +318,7 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
               ],
             ),
           ).animateWindowEntrance(context),
+          ),
         ),
       ),
     );
