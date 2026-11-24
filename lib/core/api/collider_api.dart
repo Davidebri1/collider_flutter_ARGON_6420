@@ -274,8 +274,13 @@ class ColliderApi {
   }
 
   /// The preview picture of a file in Files (the server makes and keeps it).
-  String thumbUrl(ColliderFile f) =>
-      '$_base/api/files/thumb?source=${Uri.encodeQueryComponent(f.source)}&name=${Uri.encodeQueryComponent(f.name)}&v=${f.modified.millisecondsSinceEpoch}';
+  String thumbUrl(ColliderFile f) {
+    String cleanName = f.name;
+    try {
+      cleanName = Uri.decodeComponent(f.name);
+    } catch (_) {}
+    return '$_base/api/files/thumb?source=${Uri.encodeQueryComponent(f.source)}&name=${Uri.encodeQueryComponent(cleanName)}&v=${f.modified.millisecondsSinceEpoch}';
+  }
 
   /// Full address of a file for viewing.
   /// Discover Market (Claude, 2026-10-20): what has been made through fal, newest first.

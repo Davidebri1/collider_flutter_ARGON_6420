@@ -12,6 +12,7 @@ import 'models/theme_def.dart';
 import 'models/ticker_item.dart';
 import 'features/ticker/widgets/model_pill.dart';
 import 'features/ticker/widgets/consensus_row.dart';
+import 'features/ticker/widgets/unique_summary_ticker.dart';
 import 'features/ticker/widgets/conversation_view.dart';
 import 'features/ticker/widgets/message_zoom_overlay.dart';
 import 'features/ticker/widgets/research_document.dart';
@@ -80,7 +81,7 @@ class ColliderApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
         scaffoldBackgroundColor: const Color(0xFF07080B),
-        textTheme: ThemeData.dark().textTheme.apply(fontFamily: GoogleFonts.instrumentSans().fontFamily),
+        textTheme: ThemeData.dark().textTheme.apply(fontFamily: GoogleFonts.publicSans().fontFamily),
       ),
       builder: (context, child) =>
           MaterialUiCompatibilityBridge(child: DefaultAssetBundle(bundle: ThemeMediaAssetBundle.instance, child: child!)),
@@ -1259,10 +1260,10 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     // Enforce generous spatial margins on all sides (no edge-to-edge stretching) and demure height.
     final availW = screenW - (isMobile ? 56.0 : (railVisible ? 164.0 : 56.0));
     final tickerW = sideBySide
-        ? availW.clamp(260.0, 580.0)
+        ? availW.clamp(270.0, 580.0)
         : (media
             ? (isMobile ? availW.clamp(260.0, 340.0) : (screenW - (railVisible ? 164.0 : 56.0)).clamp(320.0, 740.0))
-            : availW.clamp(260.0, 380.0));
+            : availW.clamp(250.0, 290.0));
     final leftColW = (tickerW * 0.44).clamp(132.0, 240.0);
     final tickerH = (screenH * (media && _mediaExpanded ? 0.34 : 0.32)).clamp(216.0, 276.0);
 
@@ -1318,38 +1319,44 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           const TickerDivider(),
         ],
         Flexible(
-          child: EdgeFade(
-            fadeHeight: 14,
-            focus: FadeFocus.top,
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final p in activePills)
-                    ModelPill(
-                      key: p.modelDef.id == openId ? _openKey : ValueKey('on-${p.modelDef.id}'),
-                      item: p,
-                      isActive: true,
-                      isExpanded: !_choosing && p.modelDef.id == openId,
-                      compact: openItem != null,
-                      onToggleExpand: () => _choosing ? _toggleModel(p.modelDef.id) : _onTogglePill(p.modelDef.id),
+          child: _choosing
+              ? EdgeFade(
+                  fadeHeight: 14,
+                  focus: FadeFocus.top,
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final p in activePills)
+                          ModelPill(
+                            key: ValueKey('on-${p.modelDef.id}'),
+                            item: p,
+                            isActive: true,
+                            isExpanded: false,
+                            compact: openItem != null,
+                            onToggleExpand: () => _toggleModel(p.modelDef.id),
+                          ),
+                        for (final p in idlePills)
+                          ModelPill(
+                            key: ValueKey('off-${p.modelDef.id}'),
+                            item: p,
+                            isActive: false,
+                            isExpanded: false,
+                            compact: openItem != null,
+                            onToggleExpand: () => _toggleModel(p.modelDef.id),
+                          ),
+                      ],
                     ),
-                  if (_choosing)
-                    for (final p in idlePills)
-                      ModelPill(
-                        key: ValueKey('off-${p.modelDef.id}'),
-                        item: p,
-                        isActive: false,
-                        isExpanded: false,
-                        compact: openItem != null,
-                        onToggleExpand: () => _toggleModel(p.modelDef.id),
-                      ),
-                ],
-              ),
-            ),
-          ),
+                  ),
+                )
+              : UniqueSummaryTicker(
+                  items: activePills,
+                  expandedModelId: openId,
+                  compact: openItem != null,
+                  onTapModelChip: _onTogglePill,
+                ),
         ),
         if (idlePills.isNotEmpty || _choosing)
           VPress(

@@ -8,6 +8,7 @@ import '../../core/vision/vision_kit.dart';
 import '../../models/model_def.dart';
 import '../../models/ticker_item.dart';
 import '../prompt/floating_prompt.dart';
+import '../ticker/widgets/unique_summary_ticker.dart';
 import 'history_drawer.dart' show VHistoryRowsGrouped;
 
 /// Conversations overlay pane (renamed from History):
@@ -324,6 +325,7 @@ class _HistoryPaneState extends State<HistoryPane> {
                       session: open,
                       job: widget.job(open.id),
                       preferredModelId: _selectedModelId,
+                      onSelectModelChip: (mid) => setState(() => _selectedModelId = mid),
                       onPinToTicker: () {
                         widget.onLoad(open);
                         widget.onClose();
@@ -347,6 +349,7 @@ class _HistoryPaneState extends State<HistoryPane> {
                   session: open,
                   job: widget.job(open.id),
                   preferredModelId: _selectedModelId,
+                  onSelectModelChip: (mid) => setState(() => _selectedModelId = mid),
                   onPinToTicker: () {
                     widget.onLoad(open);
                     widget.onClose();
@@ -393,6 +396,7 @@ class _Preview extends StatefulWidget {
   final ConversationHistorySession session;
   final JobState? job;
   final String? preferredModelId;
+  final ValueChanged<String>? onSelectModelChip;
   final VoidCallback onPinToTicker;
   final VoidCallback? onBack;
   final VoidCallback? onUpdated;
@@ -402,6 +406,7 @@ class _Preview extends StatefulWidget {
     required this.session,
     required this.job,
     this.preferredModelId,
+    this.onSelectModelChip,
     required this.onPinToTicker,
     this.onBack,
     this.onUpdated,
@@ -602,6 +607,32 @@ class _PreviewState extends State<_Preview> {
           child: VFadeScroll(
             padding: const EdgeInsets.fromLTRB(VSpace.sm, VSpace.xxs, VSpace.sm, VSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (job != null && job.results.length > 1) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: const Color(0x16FFFFFF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: UniqueSummaryTicker(
+                    compact: true,
+                    edgeFade: false,
+                    expandedModelId: targetMid,
+                    items: [
+                      for (final e in job.results.entries)
+                        if (e.value.status == 'done' && (e.value.essence.isNotEmpty || e.value.line.isNotEmpty || e.value.text.isNotEmpty))
+                          TickerItem(
+                            modelDef: ModelRoster.ensureById(e.key),
+                            relativeTime: s.relativeTime,
+                            summary: e.value.line.isNotEmpty ? e.value.line : (e.value.essence.isNotEmpty ? e.value.essence : e.value.text.split('\n').first),
+                            conversation: const [],
+                          ),
+                    ],
+                    onTapModelChip: (mid) => widget.onSelectModelChip?.call(mid),
+                  ),
+                ),
+              ],
               for (final m in threadMsgs)
                 _bubble(
                   isUser: m['role'] == 'user',

@@ -214,7 +214,7 @@ class ThemeBlurCache extends ChangeNotifier {
       final data = await ThemeMediaAssetBundle.instance.load(assetPath);
       if (data.lengthInBytes == 0) return null;
       final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
+      final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
       codec.dispose();
       final img = frame.image;

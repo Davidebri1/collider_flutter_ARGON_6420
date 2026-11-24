@@ -26,80 +26,16 @@ class NativeStageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!adaptiveStageFit || fit != BoxFit.cover) {
-      return RawImage(
+    final resolvedFit = adaptiveStageFit ? BoxFit.contain : fit;
+    return ColoredBox(
+      color: const Color(0xFF07080B),
+      child: RawImage(
         image: image,
-        fit: fit,
+        fit: resolvedFit,
         width: double.infinity,
         height: double.infinity,
         filterQuality: filterQuality,
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final vw = box.maxWidth;
-        final vh = box.maxHeight;
-        final iw = image.width.toDouble();
-        final ih = image.height.toDouble();
-        if (vw <= 0 || vh <= 0 || iw <= 0 || ih <= 0) {
-          return RawImage(
-            image: image,
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-            filterQuality: filterQuality,
-          );
-        }
-        final vAspect = vw / vh;
-        final iAspect = iw / ih;
-        final ratioDiff = (vAspect - iAspect).abs() / iAspect;
-        if (ratioDiff < 0.08) {
-          return RawImage(
-            image: image,
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-            filterQuality: filterQuality,
-          );
-        }
-        final horizontalBars = vAspect > iAspect;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.clamp),
-              child: RawImage(
-                image: image,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                filterQuality: FilterQuality.medium,
-              ),
-            ),
-            ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (rect) => LinearGradient(
-                begin: horizontalBars ? Alignment.centerLeft : Alignment.topCenter,
-                end: horizontalBars ? Alignment.centerRight : Alignment.bottomCenter,
-                colors: const [
-                  Color(0x00FFFFFF),
-                  Color(0xFFFFFFFF),
-                  Color(0xFFFFFFFF),
-                  Color(0x00FFFFFF),
-                ],
-                stops: const [0.0, 0.06, 0.94, 1.0],
-              ).createShader(rect),
-              child: RawImage(
-                image: image,
-                fit: BoxFit.contain,
-                width: double.infinity,
-                height: double.infinity,
-                filterQuality: FilterQuality.high,
-              ),
-            ),
-          ],
-        );
-      },
+      ),
     );
   }
 }
@@ -190,18 +126,7 @@ class _ThemePosterImageState extends State<ThemePosterImage> {
                     ),
               );
         if (!widget.adaptiveStageFit) return rawChild;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.clamp),
-              child: net
-                  ? Image.network(widget.theme.assetPath, fit: BoxFit.cover, width: double.infinity, height: double.infinity, filterQuality: FilterQuality.low, errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                  : Image.asset(widget.theme.assetPath, fit: BoxFit.cover, width: double.infinity, height: double.infinity, filterQuality: FilterQuality.low, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
-            rawChild,
-          ],
-        );
+        return ColoredBox(color: const Color(0xFF07080B), child: rawChild);
       },
     );
   }

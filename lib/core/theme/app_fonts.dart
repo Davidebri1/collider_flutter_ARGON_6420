@@ -28,7 +28,7 @@ class AppFonts {
     String? debugLabel,
     Locale? locale,
   }) {
-    return GoogleFonts.instrumentSans(
+    return GoogleFonts.publicSans(
       color: color,
       backgroundColor: backgroundColor,
       fontSize: fontSize,
@@ -145,6 +145,6 @@ class AppFonts {
   }
 
   static TextTheme instrumentSansTextTheme([TextTheme? base]) {
-    return GoogleFonts.instrumentSansTextTheme(base ?? ThemeData.dark().textTheme);
+    return GoogleFonts.publicSansTextTheme(base ?? ThemeData.dark().textTheme);
   }
 }

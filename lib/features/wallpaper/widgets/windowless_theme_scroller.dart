@@ -143,7 +143,7 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                     const SizedBox(width: 12),
                     VPress(
                       onTap: () => widget.onConfirmTheme(_previewed),
-                      tooltip: 'Set Wallpaper',
+                      tooltip: 'Set',
                       child: Container(
                         height: 34,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -151,7 +151,7 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(VRadius.full),
                           boxShadow: const [
-                            BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 4)),
+                            BoxShadow(color: Color(0x28000000), blurRadius: 10, offset: Offset(0, 3)),
                           ],
                         ),
                         alignment: Alignment.center,
@@ -161,7 +161,7 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                             const Icon(Icons.check_rounded, size: 15, color: Colors.black),
                             const SizedBox(width: 5),
                             Text(
-                              'Set Wallpaper',
+                              'Set',
                               style: VType.caption(color: Colors.black, weight: FontWeight.w700).copyWith(fontSize: 12.5),
                             ),
                           ],

@@ -621,128 +621,124 @@ class _MarketScreenState extends State<MarketScreen> {
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(VSpace.sm, 4, VSpace.sm, VSpace.sm),
-            sliver: SliverGrid(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: gap,
-                crossAxisSpacing: gap,
-                childAspectRatio: 3 / 4,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final it = items[index];
-                  final isSaved = _saved.contains(it.id);
-                  final isLiked = _liked.contains(it.id);
-                  final likeCount = it.baseLikes + (isLiked ? 1 : 0);
-                  return VPress(
-                    onTap: () => _openInspector(items, index),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(VRadius.row),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.network(
-                            it.url,
-                            fit: BoxFit.cover,
-                            filterQuality: FilterQuality.high,
-                            gaplessPlayback: true,
-                            frameBuilder: (_, child, frame, sync) => frame == null && !sync ? const BreathingTile() : child,
-                            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0x22FFFFFF)),
-                          ),
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: const [0.48, 1.0],
-                                colors: [Colors.transparent, Colors.black.withValues(alpha: 0.76)],
-                              ),
-                            ),
-                          ),
-                          if (it.isRemix)
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: VColors.accentCyan.withValues(alpha: 0.88),
-                                  borderRadius: BorderRadius.circular(VRadius.full),
-                                ),
-                                child: Text('REMIX', style: VType.caption(color: Colors.black, weight: FontWeight.w700).copyWith(fontSize: 9)),
-                              ),
-                            ),
-                          // Top-right quick actions: Like & Save to Library
-                          Positioned(
-                            top: 6,
-                            right: 6,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GestureDetector(
-                                  onTap: () => _toggleLikeId(it.id),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      borderRadius: BorderRadius.circular(VRadius.full),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                          size: 13,
-                                          color: isLiked ? const Color(0xFFFF4D6D) : Colors.white,
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Text('$likeCount', style: VType.caption(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 9.5)),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                GestureDetector(
-                                  onTap: () => _toggleSaveId(it.id),
-                                  child: Container(
-                                    width: 26,
-                                    height: 26,
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.45),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                                      size: 14,
-                                      color: isSaved ? VColors.accentCyan : Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Positioned(
-                            left: 8,
-                            right: 8,
-                            bottom: 8,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text('${it.model} · ${it.look}', maxLines: 1, style: VType.caption(color: VColors.accentCyan, weight: FontWeight.w600).copyWith(fontSize: 9.5)),
-                                Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.body(color: Colors.white, weight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        ],
+            sliver: SliverToBoxAdapter(
+              child: _buildMasonry(items, cols, gap),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Grok Imagine Discover feed layout: balanced native-aspect masonry columns with minimal dark rims & whispers.
+  Widget _buildMasonry(List<_Item> items, int cols, double gap) {
+    final columns = List.generate(cols, (_) => <int>[]);
+    final heights = List<double>.filled(cols, 0);
+    for (int i = 0; i < items.length; i++) {
+      int best = 0;
+      for (int c = 1; c < cols; c++) {
+        if (heights[c] < heights[best]) best = c;
+      }
+      columns[best].add(i);
+      final a = items[i].aspect <= 0 ? 1.0 : items[i].aspect;
+      heights[best] += (1.0 / a);
+    }
+
+    Widget buildCard(int index) {
+      final it = items[index];
+      final isLiked = _liked.contains(it.id);
+      final likeCount = it.baseLikes + (isLiked ? 1 : 0);
+      return Padding(
+        padding: EdgeInsets.only(bottom: gap),
+        child: VPress(
+          onTap: () => _openInspector(items, index),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.6),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: AspectRatio(
+                aspectRatio: it.aspect <= 0 ? 1.0 : it.aspect,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      it.url,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                      gaplessPlayback: true,
+                      frameBuilder: (_, child, frame, sync) => frame == null && !sync ? const BreathingTile() : child,
+                      errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0x22FFFFFF)),
+                    ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.58, 1.0],
+                          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.68)],
+                        ),
                       ),
                     ),
-                  );
-                },
-                childCount: items.length,
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: GestureDetector(
+                        onTap: () => _toggleLikeId(it.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(VRadius.full),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                size: 12,
+                                color: isLiked ? const Color(0xFFFF4D6D) : Colors.white.withValues(alpha: 0.85),
+                              ),
+                              const SizedBox(width: 3),
+                              Text('$likeCount', style: VType.caption(color: Colors.white, weight: FontWeight.w500).copyWith(fontSize: 9.5)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      bottom: 7,
+                      child: Text(
+                        it.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VType.caption(color: Colors.white, weight: FontWeight.w500).copyWith(fontSize: 10.5),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+        ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int c = 0; c < cols; c++) ...[
+          if (c > 0) SizedBox(width: gap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final idx in columns[c]) buildCard(idx)],
+            ),
+          ),
+        ],
       ],
     );
   }

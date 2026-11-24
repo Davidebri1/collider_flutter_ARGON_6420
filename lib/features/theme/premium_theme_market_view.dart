@@ -634,7 +634,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                 children: [
                   const Icon(Icons.check_rounded, size: 16, color: Colors.white),
                   const SizedBox(width: 5),
-                  Text('Set Wallpaper', style: VType.callout(color: Colors.white, weight: FontWeight.w600)),
+                  Text('Set', style: VType.callout(color: Colors.white, weight: FontWeight.w600)),
                 ],
               ),
             ),

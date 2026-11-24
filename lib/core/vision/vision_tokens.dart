@@ -23,17 +23,17 @@ class VColors {
   static const Color glassDark = Color(0x66787878);
   static const Color glassDarkHeavy = Color(0x78505050);
 
-  // Unified VisionOS Optical Glass Materials (Neutral Achromatic Frosted Glass Substrate — R == G == B)
-  static const Color glassPrompt = Color(0x47808080); // Plane 2: Floating Composer (28% neutral frosted glass)
-  static const Color glassResting = Color(0x52808080); // Plane 1: Resting Ticker Window (32% neutral frosted glass)
-  static const Color glassElevated = Color(0x5C848484); // Plane 3: Unified Ornaments (Side Nav Rail & Bottom Dock, 36% neutral glass)
-  static const Color glassModal = Color(0x73686868); // Plane 4: Floating Menus & Modals (45% neutral frosted glass)
-  static const Color glassWork = Color(0x597C7C7C); // Plane 3: Durable Work Windows (Smart Gen, Discover, Files, 35% neutral glass)
+  // Clean smoked translucent visionOS glass (crisp background clarity, zero grey fog)
+  static const Color glassPrompt = Color(0x2810131A);
+  static const Color glassResting = Color(0x2E11151C);
+  static const Color glassElevated = Color(0x36141821);
+  static const Color glassModal = Color(0x42161A24);
+  static const Color glassWork = Color(0x36131720);
 
-  // Apple thickness scale (neutral achromatic)
-  static const Color glassThin = Color(0x38808080);
-  static const Color glassThick = Color(0x66707070);
-  static const Color glassUltraThin = Color(0x29808080);
+  // Apple thickness scale (clean optical clarity)
+  static const Color glassThin = Color(0x2210131A);
+  static const Color glassThick = Color(0x44141822);
+  static const Color glassUltraThin = Color(0x1810131A);
 
   // Inner cell fills (no nested blur; balanced luminance contrast)
   static const Color fillCell = Color(0x22FFFFFF); // 13.5% luminous white cell
@@ -79,38 +79,36 @@ class VSpace {
 
 class VBlur {
   VBlur._();
-  static const double light = 14;
-  static const double medium = 22;
-  static const double heavy = 32;
-  static const double sheet = 40;
+  static const double light = 10;
+  static const double medium = 14;
+  static const double heavy = 18;
+  static const double sheet = 22;
 }
 
 class VShadow {
   VShadow._();
   static const List<BoxShadow> subtle = [
-    BoxShadow(color: Color(0x24000000), blurRadius: 14, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 4)),
   ];
   static const List<BoxShadow> medium = [
-    BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x1C000000), blurRadius: 14, offset: Offset(0, 6)),
   ];
   static const List<BoxShadow> heavy = [
-    BoxShadow(color: Color(0x47000000), blurRadius: 44, offset: Offset(0, 18)),
+    BoxShadow(color: Color(0x24000000), blurRadius: 20, offset: Offset(0, 10)),
   ];
 
-  /// Unified elevation shadow for primary glass windows (Ticker, Smart Gen, Discover, Files).
+  /// Light elevation shadow for floating glass windows (clean edge separation, no heavy dark rims).
   static const List<BoxShadow> pane = [
-    BoxShadow(color: Color(0x42000000), blurRadius: 32, offset: Offset(0, 16)),
-    BoxShadow(color: Color(0x14FFFFFF), blurRadius: 1, offset: Offset(0, -0.5)),
+    BoxShadow(color: Color(0x1E000000), blurRadius: 16, offset: Offset(0, 8)),
   ];
 
-  /// Unified elevation shadow for floating ornaments (Side Nav Rail, Bottom Dock, Floating Composer).
+  /// Subtle elevation shadow for floating ornaments (Side Nav Rail, Bottom Dock, Floating Composer).
   static const List<BoxShadow> ornament = [
-    BoxShadow(color: Color(0x4D000000), blurRadius: 24, offset: Offset(0, 12)),
-    BoxShadow(color: Color(0x1AFFFFFF), blurRadius: 1, offset: Offset(0, -0.5)),
+    BoxShadow(color: Color(0x20000000), blurRadius: 14, offset: Offset(0, 6)),
   ];
 
   static const List<BoxShadow> recessed = [
-    BoxShadow(color: Color(0x59000000), blurRadius: 18, offset: Offset(0, 10)),
+    BoxShadow(color: Color(0x24000000), blurRadius: 12, offset: Offset(0, 4)),
   ];
 
   /// Live Light Emittance helper: projects radial colored light bloom outside active controls/badges onto surrounding glass.
@@ -149,7 +147,7 @@ class VType {
   static const double relaxed = 1.40;
 
   static TextStyle _t(double size, FontWeight w, Color c, double h, {double spacing = -0.1}) =>
-      GoogleFonts.instrumentSans(fontSize: size, fontWeight: w, color: c, height: h, letterSpacing: spacing);
+      GoogleFonts.publicSans(fontSize: size, fontWeight: w, color: c, height: h, letterSpacing: spacing);
 
   /// Hierarchy 1: Hero Display
   static TextStyle display({Color color = VColors.textPrimary}) => _t(displaySm, FontWeight.w700, color, tight, spacing: -0.3);

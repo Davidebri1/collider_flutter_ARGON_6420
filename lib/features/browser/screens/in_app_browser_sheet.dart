@@ -314,18 +314,18 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
           elevation: 0,
           alignment: Alignment.center,
           insetPadding: phone
-              ? const EdgeInsets.fromLTRB(26, 60, 26, 92)
+              ? const EdgeInsets.fromLTRB(56, 72, 56, 92)
               : const EdgeInsets.fromLTRB(VSpace.xl, 44, VSpace.xl, 92),
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: phone ? 344 : 920),
+            constraints: BoxConstraints(maxWidth: phone ? 256 : 920),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: phone
                   ? [
                       capsule(Row(children: [Expanded(child: address), const SizedBox(width: 6), closeBtn])),
-                      const SizedBox(height: 10),
-                      SizedBox(height: (size.height * 0.50).clamp(280.0, 420.0), child: window),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
+                      SizedBox(height: (size.height * 0.34).clamp(220.0, 286.0), child: window),
+                      const SizedBox(height: 8),
                       capsule(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [back, forward, share, newTab, tabs, split, sidebar])),
                     ]
                   : [
