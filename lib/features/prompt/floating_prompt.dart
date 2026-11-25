@@ -37,6 +37,9 @@ class FloatingPrompt extends StatefulWidget {
   final String? continuingTitle;
   final VoidCallback? onNewConversation;
 
+  /// Optional top horizontal model selector ribbon (e.g., collapsible fighting-game character tabs).
+  final Widget? topRibbon;
+
   final String? voice;
   final ValueChanged<bool>? onVoiceChat;
   final VoidCallback? onMic;
@@ -58,6 +61,7 @@ class FloatingPrompt extends StatefulWidget {
     this.busy = false,
     this.continuingTitle,
     this.onNewConversation,
+    this.topRibbon,
     this.voice,
     this.onVoiceChat,
     this.onMic,
@@ -255,6 +259,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
               ),
             ),
           ),
+        if (widget.topRibbon != null) widget.topRibbon!,
         if (chosen.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 5),
@@ -298,6 +303,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
                     icon: _options ? Icons.close_rounded : Icons.add_rounded,
                     size: embedded ? 28 : 30,
                     selected: true,
+                    iconColor: Colors.white,
                     tooltip: 'Options',
                     onTap: () => _setOptions(!_options),
                   ),
@@ -553,18 +559,198 @@ class _SendButtonState extends State<_SendButton> {
               duration: VMotion.base,
               width: 26,
               height: 26,
-              decoration: const BoxDecoration(color: VColors.fillActive, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: Colors.white.withValues(alpha: 0.72), blurRadius: 11, spreadRadius: 0.5),
+                  BoxShadow(color: Colors.white.withValues(alpha: 0.28), blurRadius: 20, spreadRadius: 1.5),
+                ],
+              ),
               child: Center(
                 child: AnimatedSwitcher(
                   duration: VMotion.fast,
                   child: widget.busy
-                      ? const CupertinoActivityIndicator(key: ValueKey('b'), radius: 7, color: Colors.white)
-                      : const Icon(Icons.arrow_upward_rounded, key: ValueKey('s'), size: 15, color: Colors.white),
+                      ? const CupertinoActivityIndicator(key: ValueKey('b'), radius: 6.8, color: Color(0xFF0A0A0E))
+                      : const Icon(Icons.arrow_upward_rounded, key: ValueKey('s'), size: 15, color: Color(0xFF0A0A0E)),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Collapsible horizontal model-selector ribbon anchored above the composer:
+/// - Vertical fighting-game character-tab strips read bottom-to-top
+/// - Models excluded via Group Toggle smoothly disappear (`opacity 0` + `width 0`)
+/// - Remaining tabs can be granularly toggled on/muted grayed-out directly here.
+class ComposerModelRibbon extends StatelessWidget {
+  final List<({String id, String shortLabel, String fullLabel, Color color})> models;
+  final Set<String> hiddenByGroupIds;
+  final Set<String> mutedInRibbonIds;
+  final bool collapsed;
+  final VoidCallback onToggleCollapse;
+  final ValueChanged<String> onToggleModel;
+
+  const ComposerModelRibbon({
+    super.key,
+    required this.models,
+    required this.hiddenByGroupIds,
+    required this.mutedInRibbonIds,
+    required this.collapsed,
+    required this.onToggleCollapse,
+    required this.onToggleModel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (models.isEmpty) return const SizedBox.shrink();
+    final activeCount = models.where((m) => !hiddenByGroupIds.contains(m.id) && !mutedInRibbonIds.contains(m.id)).length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Compact collapse bar
+          VPress(
+            onTap: onToggleCollapse,
+            tooltip: collapsed ? 'Show selected models' : 'Collapse model strip',
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: collapsed ? 0.5 : 0.0,
+                    duration: VMotion.fast,
+                    curve: Curves.easeOutCubic,
+                    child: const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: VColors.textSecondary),
+                  ),
+                  const SizedBox(width: 4),
+                  for (final m in models)
+                    if (!hiddenByGroupIds.contains(m.id))
+                      Container(
+                        width: 5,
+                        height: 5,
+                        margin: const EdgeInsets.only(right: 3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: mutedInRibbonIds.contains(m.id) ? const Color(0x3DFFFFFF) : m.color,
+                        ),
+                      ),
+                  const Spacer(),
+                  Text(
+                    '$activeCount/${models.length}',
+                    style: VType.geist(9.5, weight: FontWeight.w600, color: VColors.textSecondary, height: 1.1),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Collapsible horizontal character-selector ribbon
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: collapsed
+                ? const SizedBox(width: double.infinity, height: 0)
+                : SizedBox(
+                    height: 38,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final m in models)
+                            () {
+                              final hiddenByGroup = hiddenByGroupIds.contains(m.id);
+                              final muted = mutedInRibbonIds.contains(m.id);
+                              final lit = !hiddenByGroup && !muted;
+                              return ClipRect(
+                                child: AnimatedSize(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 180),
+                                    curve: Curves.easeOutCubic,
+                                    opacity: hiddenByGroup ? 0.0 : (muted ? 0.42 : 1.0),
+                                    child: AnimatedScale(
+                                      duration: const Duration(milliseconds: 180),
+                                      curve: Curves.easeOutCubic,
+                                      scale: hiddenByGroup ? 0.65 : 1.0,
+                                      child: hiddenByGroup
+                                          ? const SizedBox(width: 0, height: 38)
+                                          : Padding(
+                                              padding: const EdgeInsets.only(right: 4),
+                                              child: VPress(
+                                                onTap: () => onToggleModel(m.id),
+                                                tooltip: m.fullLabel,
+                                                child: AnimatedContainer(
+                                                  duration: VMotion.fast,
+                                                  width: 24,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    color: lit
+                                                        ? Color.alphaBlend(m.color.withValues(alpha: 0.24), const Color(0x52121622))
+                                                        : const Color(0x2414161D),
+                                                    border: Border.all(
+                                                      color: lit ? m.color.withValues(alpha: 0.82) : const Color(0x28FFFFFF),
+                                                      width: lit ? 0.9 : 0.6,
+                                                    ),
+                                                    boxShadow: lit
+                                                        ? [BoxShadow(color: m.color.withValues(alpha: 0.28), blurRadius: 8, spreadRadius: -2)]
+                                                        : null,
+                                                  ),
+                                                  child: Column(
+                                                    children: [
+                                                      Container(
+                                                        height: 3,
+                                                        decoration: BoxDecoration(
+                                                          color: lit ? m.color : const Color(0x38FFFFFF),
+                                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
+                                                        ),
+                                                      ),
+                                                      Expanded(
+                                                        child: Center(
+                                                          child: RotatedBox(
+                                                            quarterTurns: 3,
+                                                            child: Text(
+                                                              m.shortLabel,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: VType.geist(
+                                                                8.5,
+                                                                weight: lit ? FontWeight.w700 : FontWeight.w500,
+                                                                color: lit ? Colors.white : const Color(0x99FFFFFF),
+                                                                height: 1.0,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }(),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }

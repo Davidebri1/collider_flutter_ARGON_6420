@@ -44,17 +44,25 @@ class PermanentNavBar extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: color.withValues(alpha: selected ? 0.30 : 0.16),
-            border: Border.all(
-              color: color.withValues(alpha: selected ? 0.72 : 0.38),
-              width: selected ? 0.95 : 0.65,
-            ),
-            boxShadow: selected ? VShadow.emissive(color, intensity: 0.75) : null,
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.45),
+                      blurRadius: 16,
+                      spreadRadius: -2,
+                    ),
+                  ]
+                : null,
           ),
-          child: Icon(
-            icon,
-            size: compact ? 19 : 21,
-            color: selected ? Colors.white : color,
+          child: AnimatedScale(
+            scale: selected ? 1.12 : 1.0,
+            duration: VMotion.fast,
+            curve: Curves.easeOutCubic,
+            child: Icon(
+              icon,
+              size: compact ? 20 : 22,
+              color: selected ? Colors.white : color,
+            ),
           ),
         ),
       ),

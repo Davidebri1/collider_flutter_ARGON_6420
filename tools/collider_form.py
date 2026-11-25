@@ -462,7 +462,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
     <button type="button" class="nav-item active" data-sec="all"><span>All Settings</span><span class="nav-badge">8</span></button>
     <button type="button" class="nav-item" data-sec="sec-host"><span>General &amp; Host</span></button>
     <button type="button" class="nav-item" data-sec="sec-keys"><span>Providers &amp; Keys</span><span class="nav-badge" id="badge-keys"></span></button>
-    <button type="button" class="nav-item" data-sec="sec-models"><span>Ticker Models</span><span class="nav-badge" id="badge-models"></span></button>
+    <button type="button" class="nav-item" data-sec="sec-models"><span>Response Models</span><span class="nav-badge" id="badge-models"></span></button>
     <button type="button" class="nav-item" data-sec="sec-agents"><span>Agents &amp; Prompts</span><span class="nav-badge">6</span></button>
     <button type="button" class="nav-item" data-sec="sec-modes"><span>Modes &amp; Search</span><span class="nav-badge">4</span></button>
     <button type="button" class="nav-item" data-sec="sec-limits"><span>Execution</span></button>
@@ -512,7 +512,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
     <!-- 3. TICKER MODELS -->
     <section class="pref-section" id="sec-models">
       <div class="group-title">
-        <span>Ticker Models &amp; Per-Model Instructions</span>
+        <span>Response Models &amp; Per-Model Instructions</span>
         <div style="display:flex;gap:6px;align-items:center">
           <select class="f" id="quick-add-model-sel" style="width:220px;padding:3px 7px;font-size:11.5px"></select>
           <button type="button" class="btn btn-primary" id="quick-add-model-btn" style="padding:3px 8px;font-size:11.5px">+ Add Model</button>
@@ -601,7 +601,7 @@ const S = {
       }))),
   consensus_and_smartgen_agents: Object.assign({
     primary_judge_model_id: 'google/gemma-4-31b-it',
-    fallback_judge_model_ids: ['google/gemma-4-31b-it', 'nvidia/nemotron-3-super-120b-a12b', 'z-ai/glm-5.3'],
+    fallback_judge_model_ids: ['google/gemma-4-31b-it', 'mistralai/mistral-large-4-1t-a52b', 'minimaxai/minimax-m3.1-flash'],
     consensus_summary_and_ratio_instruction: DEFAULT_AGENT_PROMPT,
     consensus_json_format_instruction: DEFAULT_AGENT_FORMAT,
     logical_chain_length_instruction: DEFAULT_CHAIN_PROMPT,
@@ -674,6 +674,7 @@ const S = {
     max_image_generation_wait_timeout_seconds: 600
   }, rawS.discover_market_image_generation || {}),
   live_wallpaper_themes_and_store: Object.assign({
+    starting_theme_id: 'starbridge',
     theme_catalog_worker_url: 'https://collider-themes.ebridavid.workers.dev/',
     theme_catalog_auto_refresh_seconds: 600,
     premium_theme_pack_display_price: '$4.99',
@@ -1424,7 +1425,7 @@ function drawTickerModels() {
   gBox.innerHTML = '';
   gBox.appendChild(makePromptControl({
     listKey: 'global_system_prompts',
-    label: 'Global Base System Prompt (All Ticker Models)',
+    label: 'Global Base System Prompt (All Response Models)',
     tip: 'Optional base system instruction prepended to every Ticker model before its per-model and mode instructions.',
     value: S.global_system_instruction || '',
     defaultPresets: [
@@ -1804,7 +1805,7 @@ function drawAgents() {
   box.appendChild(makeEditableSelectRow({
     listKey: 'agent_input_chars',
     label: 'Input Chars per Model Response',
-    tip: 'Max characters from each Ticker response sent to Consensus & Smart Gen Agents (0 = Unlimited).',
+    tip: 'Max characters from each model response sent to Consensus & Summary Agents (0 = Unlimited).',
     value: csa.agent_input_max_chars_per_model_response,
     isNumber: true,
     defaultOpts: [
@@ -1864,8 +1865,8 @@ function drawAgents() {
   // 4. All 6 Agent Instructions & JSON Format Schemas
   box.appendChild(makePromptControl({
     listKey: 'consensus_summary_prompts',
-    label: 'Consensus Summary & Ratio Instruction',
-    tip: 'System instruction for Consensus Agent #1 (Consensus Agent.md): derives each response\'s minimal actionable sentiment, groups duplicates, and elects the democratic Consensus Summary verbatim.',
+    label: 'Consensus & Column Takeaways Instruction',
+    tip: 'Single shared prompt for Consensus & Summary Agent #1: derives each individual response\'s simplified actionable takeaway (`summaries`), groups matching takeaways into columns (`groups`), computes the consensus ratio, and selects the majority Consensus Summary verbatim.',
     value: csa.consensus_summary_and_ratio_instruction,
     defaultPresets: [
       { label: 'Consensus Agent.md Verbatim Standard', val: DEFAULT_AGENT_PROMPT },
@@ -2363,6 +2364,27 @@ function drawMarketAndThemes() {
   const tBox = document.getElementById('themes-box');
   tBox.innerHTML = '';
   const lts = S.live_wallpaper_themes_and_store;
+  const themeOpts = Array.isArray(C.theme_catalog) && C.theme_catalog.length
+    ? C.theme_catalog.map(t => ({ val: t.id, label: t.name }))
+    : [
+        { val: 'starbridge', label: 'Star Bridge (Free)' },
+        { val: 'sanctuary_free', label: 'Sanctuary Still (Free)' },
+        { val: 'observatory_free', label: 'Observatory (Free)' },
+        { val: 'ocean_free', label: 'Deep Ocean Still (Free)' },
+        { val: 'garden', label: 'Ethereal Garden (Free)' },
+        { val: 'neoncity_free', label: 'Neon City Still (Free)' },
+        { val: 'visionos_living_room', label: 'VisionOS Spatial Room (Free)' }
+      ];
+
+  tBox.appendChild(makeEditableSelectRow({
+    listKey: 'starting_theme_id',
+    label: 'Starting Wallpaper / Theme',
+    tip: 'Default living canvas theme loaded on launch (can match any Free or Live Cloud theme ID).',
+    value: lts.starting_theme_id || 'starbridge',
+    isNumber: false,
+    defaultOpts: themeOpts,
+    onChange: v => { lts.starting_theme_id = v; }
+  }));
 
   tBox.appendChild(makeEditableSelectRow({
     listKey: 'theme_worker_url',

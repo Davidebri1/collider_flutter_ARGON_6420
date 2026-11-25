@@ -15,7 +15,7 @@ class Tunnel:
         self.root = root
         self.port = int(port)
         self.relay = relay or {}
-        self.key = (self.relay.get("key") or "").strip() or secrets.token_urlsafe(18)
+        self.key = (self.relay.get("key") or self.relay.get("api_key") or "").strip() or secrets.token_urlsafe(18)
         self.url = ""  # https://....trycloudflare.com once Cloudflare has given it
         self._proc = None
 
@@ -82,7 +82,7 @@ class Tunnel:
 
     def _announce(self):
         """Tells the Worker where Collider is now, so the unchanging link leads here."""
-        ep = (self.relay.get("endpoint") or "").rstrip("/")
+        ep = (self.relay.get("endpoint") or self.relay.get("api_endpoint_url") or "").rstrip("/")
         if not ep:
             return
         # Wait until the new address exists on the internet's name servers before pointing the link at it. Cloudflare
@@ -114,7 +114,7 @@ class Tunnel:
     def link(self):
         if not self.url:
             return ""
-        ep = (self.relay.get("endpoint") or "").rstrip("/")
+        ep = (self.relay.get("endpoint") or self.relay.get("api_endpoint_url") or "").rstrip("/")
         return f"{ep}/{self.key}" if ep else f"{self.url}/?k={self.key}"
 
     def qr(self):
@@ -122,7 +122,10 @@ class Tunnel:
         link = self.link()
         if not link:
             return ""
-        import segno
+        try:
+            import segno
+        except ImportError:
+            return ""
         buf = io.BytesIO()
         segno.make(link, error="m").save(buf, kind="png", scale=8, border=2, dark="#000000", light="#FFFFFF")
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()

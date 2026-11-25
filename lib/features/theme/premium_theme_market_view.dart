@@ -40,7 +40,16 @@ class PremiumThemeMarketView extends StatefulWidget {
 }
 
 class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with SingleTickerProviderStateMixin {
+  static const List<String> _categories = [
+    'All',
+    'Rooms',
+    'Ocean',
+    'Cosmos',
+    'Cozy',
+  ];
+
   String _query = '';
+  int _catIndex = 0;
   List<WallpaperTheme> _shown = const [];
   int _index = 0;
 
@@ -56,6 +65,19 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
   bool _buying = false;
 
   static const _ease = Cubic(0.23, 1, 0.32, 1);
+
+  String get _category => _categories[_catIndex.clamp(0, _categories.length - 1)];
+
+  bool _matchesCategory(WallpaperTheme t, String cat) {
+    if (cat == 'All') return true;
+    final n = '${t.name} ${t.id} ${t.collection}'.toLowerCase();
+    return switch (cat) {
+      'Ocean' => n.contains('sea') || n.contains('ocean') || n.contains('rain') || n.contains('beach') || n.contains('water') || n.contains('lightning'),
+      'Cosmos' => n.contains('nebula') || n.contains('space') || n.contains('star') || n.contains('moon') || n.contains('aurora') || n.contains('sky') || n.contains('cosmic'),
+      'Cozy' => n.contains('candle') || n.contains('cat') || n.contains('fairy') || n.contains('desk') || n.contains('bedroom') || n.contains('fire'),
+      _ => n.contains('room') || n.contains('suite') || n.contains('loft') || n.contains('sanctuary') || n.contains('studio') || n.contains('villa') || n.contains('observatory') || n.contains('bridge'),
+    };
+  }
 
   WallpaperTheme? get _selected => _shown.isEmpty ? null : _at(_index);
   WallpaperTheme _at(int i) => _shown[((i % _shown.length) + _shown.length) % _shown.length];
@@ -117,29 +139,6 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
     if (mounted) setState(() {});
   }
 
-  Widget _empty() {
-    if (!ThemeCloud.instance.failed) {
-      return const Center(
-        child: CupertinoActivityIndicator(radius: 14, color: Color(0xFF9CA3AF)),
-      );
-    }
-    return Center(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('The wallpapers could not be loaded.', textAlign: TextAlign.center, style: VType.callout(color: VColors.textSecondary)),
-        const SizedBox(height: 14),
-        VPress(
-          onTap: () => ThemeCloud.instance.reload(),
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
-            child: Center(child: Text('Try again', style: VType.callout(color: Colors.white, weight: FontWeight.w600))),
-          ),
-        ),
-      ]),
-    );
-  }
-
   void _reload() {
     final rawAll = WallpaperCatalog.premiumThemes;
     final seenNames = <String>{};
@@ -149,20 +148,36 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
     ];
     ThemePackStore.instance.loadPrices(all);
     final q = _query.trim().toLowerCase();
-    var found = q.isEmpty ? all : all.where((t) => t.name.toLowerCase().contains(q) || t.id.contains(q)).toList();
-    if (found.isEmpty) found = all;
+    final cat = _category;
+    var found = all.where((t) {
+      if (!_matchesCategory(t, cat)) return false;
+      if (q.isEmpty) return true;
+      return t.name.toLowerCase().contains(q) || t.id.contains(q);
+    }).toList();
+    if (found.isEmpty && cat == 'All' && q.isEmpty) found = all;
+    if (found.isEmpty && cat != 'All') {
+      final catMatches = all.where((t) => _matchesCategory(t, cat)).toList();
+      if (q.isEmpty && catMatches.isNotEmpty) found = catMatches;
+    }
     final keep = _selected?.id;
     setState(() {
       _shown = found;
       final i = keep == null ? -1 : found.indexWhere((t) => t.id == keep);
-      _index = i >= 0 ? i : found.length ~/ 2;
+      _index = found.isEmpty ? 0 : (i >= 0 ? i : found.length ~/ 2);
       _from = _to = _index.toDouble();
-      _dropFrames();
+      _dropFrames(all: true);
     });
     final s = _selected;
     if (s != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => widget.onPreviewTheme(s));
     }
+  }
+
+  void _selectCategory(int catIndex) {
+    final clamped = catIndex.clamp(0, _categories.length - 1);
+    if (clamped == _catIndex) return;
+    setState(() => _catIndex = clamped);
+    _reload();
   }
 
   Timer? _search;
@@ -174,7 +189,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
       _reload();
       return;
     }
-    _search = Timer(const Duration(milliseconds: 300), () {
+    _search = Timer(const Duration(milliseconds: 240), () {
       _query = v;
       _reload();
     });
@@ -202,8 +217,6 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
     _track = 0;
     _dropFrames();
     final t = _selected!;
-    ThemeBlurCache.instance.setActiveTheme(t);
-    ThemeBlurCache.instance.prewarmThemes([_at(i - 1), t, _at(i + 1)]);
     widget.onPreviewTheme(t);
     if (PremiumAmbient.playing.value) _playSong(t);
     if (mounted) setState(() {});
@@ -284,20 +297,32 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
   }
 
   ValueNotifier<ui.Image?>? _framesFor(int i, WallpaperTheme t) {
-    if (!widget.active || i != _index || t.videoPath == null) return null;
-    final lf = (_live[i] ??= LiveFrames(themeMediaUrl(t.videoPath!), width: 420, fps: 20));
-    if (_dragging || _move.isAnimating) {
-      lf.pause();
-    } else if (PremiumAmbient.playing.value) {
+    if (!widget.active || t.videoPath == null) return null;
+    final dist = (i - _index).abs();
+    if (dist > 2) return null;
+    final shouldPlay = i == _index && !_dragging && !_move.isAnimating && PremiumAmbient.playing.value;
+    final lf = (_live[i] ??= LiveFrames(
+      themeMediaUrl(t.videoPath!),
+      width: i == _index ? 420 : 260,
+      fps: i == _index ? 20 : 12,
+      autoplay: shouldPlay,
+    ));
+    if (shouldPlay) {
       lf.play();
+    } else {
+      lf.pause();
     }
     return lf.frame;
   }
 
   void _dropFrames({bool all = false}) {
-    final gone = all ? _live.keys.toList() : _live.keys.where((k) => k != _index).toList();
-    for (final k in gone) {
-      _live.remove(k)?.dispose();
+    final keys = _live.keys.toList();
+    for (final k in keys) {
+      if (all || (k - _index).abs() > 2) {
+        _live.remove(k)?.dispose();
+      } else if (k != _index) {
+        _live[k]?.pause();
+      }
     }
   }
 
@@ -312,6 +337,10 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
       child: Stack(
         fit: StackFit.expand,
         children: [
+          // Dark atmospheric market scrim over the dimmed live video backdrop
+          const IgnorePointer(
+            child: ColoredBox(color: Color(0x8A030408)),
+          ),
           Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onClose)),
           Positioned(
             left: 0,
@@ -329,7 +358,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                     gradient: LinearGradient(
                       begin: Alignment.bottomCenter,
                       end: Alignment.topCenter,
-                      colors: [Color(0x05FFFFFF), Color(0x00FFFFFF)],
+                      colors: [Color(0x06FFFFFF), Color(0x00FFFFFF)],
                     ),
                   ),
                 ),
@@ -337,65 +366,100 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
             ),
           ),
           SafeArea(
-            child: Column(
+            child: Stack(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(child: _SearchBar(onSearch: _onSearch, onClear: _clearSearch)),
-                      const SizedBox(width: 8),
-                      VCircleButton(
-                        icon: Icons.close_rounded,
-                        size: 32,
-                        tooltip: 'Close',
-                        floating: true,
-                        onTap: widget.onClose,
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: _shown.isEmpty
-                      ? _empty()
-                      : LayoutBuilder(
-                          builder: (context, box) {
-                            final availH = box.maxHeight;
-                            final compactH = availH < 680;
-                            final coverH = (availH * 0.44).clamp(184.0, isMobile ? 256.0 : 320.0);
-                            return Center(
-                              child: SingleChildScrollView(
-                                physics: const BouncingScrollPhysics(),
-                                padding: EdgeInsets.fromLTRB(16, 4, 16, isMobile ? 74 : 40),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _coverFlow(isMobile, size.width, coverH: coverH, compactH: compactH),
-                                    if (t != null) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        t.name,
-                                        textAlign: TextAlign.center,
-                                        style: VType.title2(color: Colors.white).copyWith(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w600,
-                                          shadows: const [Shadow(color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 2))],
-                                        ),
-                                      ),
-                                      if (t.tracks.isNotEmpty) ...[
-                                        const SizedBox(height: 4),
-                                        _tracks(t, compactH: compactH),
-                                      ],
-                                      const SizedBox(height: 10),
-                                      Center(child: _apply(t)),
-                                    ],
-                                  ],
+                Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(child: _SearchBar(onSearch: _onSearch, onClear: _clearSearch)),
+                          const SizedBox(width: 8),
+                          VPress(
+                            onTap: widget.onClose,
+                            tooltip: 'Close',
+                            child: const SizedBox(
+                              width: 32,
+                              height: 32,
+                              child: Center(
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 20,
+                                  color: Colors.white,
+                                  shadows: [Shadow(color: Color(0xCC000000), blurRadius: 8)],
                                 ),
                               ),
-                            );
-                          },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween<Offset>(begin: const Offset(0.03, 0), end: Offset.zero).animate(anim),
+                            child: child,
+                          ),
                         ),
+                        child: _shown.isEmpty
+                            ? Center(
+                                key: const ValueKey('market-empty'),
+                                child: Text(
+                                  ThemeCloud.instance.failed ? 'The wallpapers could not be loaded.' : 'No matching wallpapers',
+                                  style: VType.callout(color: VColors.textSecondary),
+                                ),
+                              )
+                            : LayoutBuilder(
+                                key: ValueKey('market-$_category-$_query'),
+                                builder: (context, box) {
+                                  final availH = box.maxHeight;
+                                  final compactH = availH < 680;
+                                  final coverH = (availH * 0.48).clamp(192.0, isMobile ? 268.0 : 320.0);
+                                  return Center(
+                                    child: SingleChildScrollView(
+                                      physics: const BouncingScrollPhysics(),
+                                      padding: EdgeInsets.fromLTRB(66, 4, 14, isMobile ? 78 : 40),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          _coverFlow(isMobile, size.width, coverH: coverH, compactH: compactH),
+                                          if (t != null) ...[
+                                            if (t.tracks.isNotEmpty) ...[
+                                              const SizedBox(height: 8),
+                                              _tracks(t, compactH: compactH),
+                                            ],
+                                            const SizedBox(height: 12),
+                                            Center(child: _apply(t)),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
+                // Demure vertical slot-machine Category Wheel on left edge (41923-inspired)
+                Positioned(
+                  left: 6,
+                  top: 76,
+                  bottom: 132,
+                  child: Center(
+                    child: _CategorySlotWheel(
+                      categories: _categories,
+                      selected: _catIndex,
+                      onSelect: _selectCategory,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -475,12 +539,12 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
     final showReflection = a <= 1.5;
     final frames = _framesFor(i, t);
     Widget picture() => frames == null
-        ? _Poster(theme: t)
+        ? (t.videoPath != null ? const ColoredBox(color: Color(0xFF07090F)) : _Poster(theme: t))
         : ValueListenableBuilder<ui.Image?>(
             valueListenable: frames,
             builder: (_, img, __) => img == null
-                ? _Poster(theme: t)
-                : NativeStageFrame(image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium, adaptiveStageFit: true),
+                ? const ColoredBox(color: Color(0xFF07090F))
+                : NativeStageFrame(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.medium, adaptiveStageFit: false),
           );
     return Transform(
       alignment: Alignment.center,
@@ -515,10 +579,31 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                           const DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0x18FFFFFF), Color(0x06FFFFFF), Color(0x00FFFFFF), Color(0x18000000)],
-                                stops: [0, 0.3, 0.65, 1],
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0x00000000), Color(0x18000000), Color(0xB8000000)],
+                                stops: [0.0, 0.58, 1.0],
+                              ),
+                            ),
+                          ),
+                          // Bottom-left card title in Fraunces font
+                          Positioned(
+                            left: 9,
+                            right: 9,
+                            bottom: 9,
+                            child: IgnorePointer(
+                              child: Text(
+                                t.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: VType.fraunces(
+                                  isCurrent ? 13.8 : 11.2,
+                                  weight: FontWeight.w500,
+                                  color: Colors.white,
+                                  height: 1.14,
+                                  letterSpacing: -0.25,
+                                  shadows: const [Shadow(color: Color(0xD9000000), blurRadius: 8, offset: Offset(0, 1.5))],
+                                ),
                               ),
                             ),
                           ),
@@ -549,7 +634,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                     child: IgnorePointer(
                       child: RepaintBoundary(
                         child: Opacity(
-                          opacity: isCurrent ? 0.32 : 0.16,
+                          opacity: isCurrent ? 0.30 : 0.14,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(14),
                             child: Stack(
@@ -558,7 +643,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                                 Transform(
                                   alignment: Alignment.center,
                                   transform: Matrix4.diagonal3Values(1, -1, 1),
-                                  child: _Poster(theme: t),
+                                  child: picture(),
                                 ),
                                 const DecoratedBox(
                                   decoration: BoxDecoration(
@@ -617,30 +702,6 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
         mainAxisSize: MainAxisSize.min,
         children: [
           VPress(
-            onTap: () {
-              widget.onPreviewTheme(t);
-              widget.onApplyTheme(t);
-            },
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: VColors.accentBlue,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0x66FFFFFF), width: 0.8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.check_rounded, size: 16, color: Colors.white),
-                  const SizedBox(width: 5),
-                  Text('Set', style: VType.callout(color: Colors.white, weight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          VPress(
             onTap: () async {
               if (_buying) return;
               setState(() => _buying = true);
@@ -650,29 +711,44 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
               await PurchaseNotice.show(context, outcome, bypassed: store.bypass);
               if (outcome == PurchaseOutcome.purchased && mounted) widget.onApplyTheme(t);
             },
-            child: Container(
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: VColors.glassElevated,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0x4DFFFFFF), width: 0.8),
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: _buying
-                    ? const CupertinoActivityIndicator(color: Colors.white, radius: 8)
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.lock_outline_rounded, size: 14, color: Colors.white),
-                          const SizedBox(width: 5),
-                          Text('Unlock $price', style: VType.callout(color: Colors.white, weight: FontWeight.w600)),
-                        ],
-                      ),
-              ),
+            child: VGlass(
+              material: VMaterial.elevated,
+              radius: 999,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: _buying
+                  ? const CupertinoActivityIndicator(color: Colors.white, radius: 8)
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.lock_rounded, size: 13.5, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(price, style: VType.geist(12.5, weight: FontWeight.w600, color: Colors.white)),
+                      ],
+                    ),
             ),
           ),
+          if (store.bypass) ...[
+            const SizedBox(width: 8),
+            VPress(
+              onTap: () {
+                widget.onPreviewTheme(t);
+                widget.onApplyTheme(t);
+              },
+              child: VGlass(
+                material: VMaterial.elevated,
+                radius: 999,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Text('Set', style: VType.geist(12.0, weight: FontWeight.w600, color: Colors.white)),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       );
     }
@@ -878,15 +954,15 @@ class _Poster extends StatelessWidget {
         if (cached != null) {
           return NativeStageFrame(
             image: cached,
-            fit: BoxFit.cover,
+            fit: BoxFit.fill,
             filterQuality: FilterQuality.medium,
-            adaptiveStageFit: true,
+            adaptiveStageFit: false,
           );
         }
         ThemeBlurCache.instance.ensurePoster(theme.assetPath);
         return Image.asset(
           theme.assetPath,
-          fit: BoxFit.contain,
+          fit: BoxFit.fill,
           filterQuality: FilterQuality.medium,
           gaplessPlayback: true,
           frameBuilder: (_, child, frame, sync) => frame == null && !sync ? empty : child,
@@ -925,6 +1001,103 @@ class _SearchBarState extends State<_SearchBar> {
             widget.onSearch(v);
           }
         },
+      ),
+    );
+  }
+}
+
+/// Demure vertical slot-machine category selector along the left edge of the Market stage
+/// with optical directional edge-fade blur + depth dissolve into ambient background.
+class _CategorySlotWheel extends StatelessWidget {
+  final List<String> categories;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  const _CategorySlotWheel({
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v < -120) onSelect(selected + 1);
+        if (v > 120) onSelect(selected - 1);
+      },
+      child: VGlass(
+        material: VMaterial.resting,
+        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x00FFFFFF), Colors.white, Colors.white, Color(0x00FFFFFF)],
+            stops: [0.0, 0.20, 0.80, 1.0],
+          ).createShader(r),
+          child: SizedBox(
+            width: 62,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (int i = 0; i < categories.length; i++)
+                  () {
+                    final dist = (i - selected).abs();
+                    final blurSigma = dist == 0 ? 0.0 : (dist == 1 ? 0.75 : 1.75);
+                    final alpha = dist == 0 ? 1.0 : (dist == 1 ? 0.56 : 0.28);
+                    return VPress(
+                      onTap: () => onSelect(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        height: 30,
+                        alignment: Alignment.centerLeft,
+                        padding: EdgeInsets.only(left: i == selected ? 5 : 2),
+                        decoration: i == selected
+                            ? BoxDecoration(
+                                color: const Color(0x1CFFFFFF),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0x36FFFFFF), width: 0.6),
+                              )
+                            : null,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 220),
+                          opacity: alpha,
+                          child: ImageFiltered(
+                            imageFilter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                            child: Transform(
+                              alignment: Alignment.centerLeft,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.001)
+                                ..rotateX((i - selected) * 0.26)
+                                ..scaleByDouble(i == selected ? 1.05 : 0.92, i == selected ? 1.05 : 0.92, 1.0, 1.0),
+                              child: Text(
+                                categories[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: VType.geist(
+                                  i == selected ? 11.2 : 9.8,
+                                  weight: i == selected ? FontWeight.w700 : FontWeight.w500,
+                                  color: Colors.white,
+                                  shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }(),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

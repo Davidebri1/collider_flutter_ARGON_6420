@@ -26,7 +26,7 @@ import 'package:web/web.dart' as web;
 class LiveFrames {
   static final Map<String, LiveFrames> _pool = {};
   static final Map<String, double> _cropCache = {};
-  static const int _maxPoolSize = 2;
+  static const int _maxPoolSize = 7;
   static const int _ambientWidth = 112;
   static const int _minAmbientMs = 100; // max 10fps for ambient backdrop glow
   static bool _lifecycleHooked = false;
@@ -80,7 +80,7 @@ class LiveFrames {
     );
   }
 
-  factory LiveFrames(String url, {int width = 540, int fps = 20, bool wantAmbient = false}) {
+  factory LiveFrames(String url, {int width = 540, int fps = 20, bool wantAmbient = false, bool autoplay = true}) {
     _ensureLifecycleHooks();
     final effWidth = width <= 0 ? 540 : width.clamp(120, 720);
     final effFps = fps <= 0 ? 20 : fps.clamp(6, 24);
@@ -92,7 +92,9 @@ class LiveFrames {
       if (wantAmbient) {
         existing._ambientRefs++;
       }
-      existing.play();
+      if (autoplay) {
+        existing.play();
+      }
       return existing;
     }
 
@@ -105,14 +107,15 @@ class LiveFrames {
       _pool.remove(oldestKey)?._destroy();
     }
 
-    final created = LiveFrames._internal(url, width: effWidth, fps: effFps, wantAmbient: wantAmbient);
+    final created = LiveFrames._internal(url, width: effWidth, fps: effFps, wantAmbient: wantAmbient, autoplay: autoplay);
     _pool[url] = created;
     return created;
   }
 
-  LiveFrames._internal(this.url, {this.width = 540, int fps = 20, bool wantAmbient = false})
+  LiveFrames._internal(this.url, {this.width = 540, int fps = 20, bool wantAmbient = false, bool autoplay = true})
       : _minFrameMs = (1000 / fps.clamp(6, 24)).round(),
-        _ambientRefs = wantAmbient ? 1 : 0 {
+        _ambientRefs = wantAmbient ? 1 : 0,
+        _paused = !autoplay {
     _cleanCropRatio = _cropCache[url] ?? 1.0;
     _probedFrames = _cropCache.containsKey(url) ? 2 : 0;
 
@@ -120,12 +123,12 @@ class LiveFrames {
     v.muted = true;
     v.defaultMuted = true;
     v.loop = true;
-    v.autoplay = true;
+    v.autoplay = autoplay;
     v.playsInline = true;
     v.setAttribute('muted', '');
     v.setAttribute('playsinline', '');
     v.crossOrigin = 'anonymous';
-    v.preload = 'metadata';
+    v.preload = 'auto';
     final s = v.style;
     s.position = 'fixed';
     s.left = '0';
@@ -159,11 +162,11 @@ class LiveFrames {
         }
       }).toJS,
     );
-    if (windowFocused.value) {
+    if (windowFocused.value && autoplay) {
       v.play().toDart.catchError((_) => null);
     }
     _v = v;
-    if (windowFocused.value) {
+    if (windowFocused.value && autoplay) {
       _startWatching();
     }
   }
