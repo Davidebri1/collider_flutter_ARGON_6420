@@ -8,15 +8,14 @@ import '../../core/vision/vision_kit.dart';
 import '../../models/model_def.dart';
 import '../../models/ticker_item.dart';
 import '../prompt/floating_prompt.dart';
-import '../ticker/widgets/unique_summary_ticker.dart';
 import 'history_drawer.dart' show VHistoryRowsGrouped;
 
 /// Conversations overlay pane (renamed from History):
-/// - Lists dated, auto-named conversations on the left with a Model Selector bar and `+ New` button.
-/// - Selecting any conversation or starting `+ New` opens an isolated 1-on-1 slide-out conversation
-///   preview pane styled identically to the model-chip ConversationView.
+/// - Lists dated, auto-named conversations on the left with a Model Selector bar and `+` New button.
+/// - Selecting any conversation or starting `+` opens an isolated 1-on-1 slide-out conversation
+///   preview pane with crisp message bubbles and one single-model composer.
 /// - Replying inside Conversations messages ONLY the selected model without disturbing the active
-///   consensus Ticker or invoking consensus summarization (zero wasted consensus tokens).
+///   home comparison view or invoking multi-model consensus.
 class HistoryPane extends StatefulWidget {
   final List<ConversationHistorySession> sessions;
   final JobState? Function(String id) job;
@@ -591,48 +590,12 @@ class _PreviewState extends State<_Preview> {
                 ],
               ),
             ),
-            const SizedBox(width: 6),
-            VPress(
-              onTap: widget.onPinToTicker,
-              tooltip: 'Open this conversation on the main ticker',
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: const Color(0x28FFFFFF), borderRadius: BorderRadius.circular(VRadius.full)),
-                child: Text('To Ticker', style: VType.caption(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 10.2)),
-              ),
-            ),
           ]),
         ),
         Expanded(
           child: VFadeScroll(
             padding: const EdgeInsets.fromLTRB(VSpace.sm, VSpace.xxs, VSpace.sm, VSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (job != null && job.results.length > 1) ...[
-                Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0x16FFFFFF),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: UniqueSummaryTicker(
-                    compact: true,
-                    edgeFade: false,
-                    expandedModelId: targetMid,
-                    items: [
-                      for (final e in job.results.entries)
-                        if (e.value.status == 'done' && (e.value.essence.isNotEmpty || e.value.line.isNotEmpty || e.value.text.isNotEmpty))
-                          TickerItem(
-                            modelDef: ModelRoster.ensureById(e.key),
-                            relativeTime: s.relativeTime,
-                            summary: e.value.line.isNotEmpty ? e.value.line : (e.value.essence.isNotEmpty ? e.value.essence : e.value.text.split('\n').first),
-                            conversation: const [],
-                          ),
-                    ],
-                    onTapModelChip: (mid) => widget.onSelectModelChip?.call(mid),
-                  ),
-                ),
-              ],
               for (final m in threadMsgs)
                 _bubble(
                   isUser: m['role'] == 'user',

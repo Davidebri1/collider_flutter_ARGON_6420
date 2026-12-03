@@ -44,7 +44,7 @@ class _LocalHistoryPaneState extends State<LocalHistoryPane> with SingleTickerPr
     _closing = true;
     try {
       await _ctrl.reverse();
-    } catch (_) {}
+    } catch (e) { debugPrint('<swallowed error> ' + e.toString()); }
     if (!mounted) return;
     widget.onClose();
     then?.call();

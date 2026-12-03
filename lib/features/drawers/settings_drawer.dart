@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/platform/open_url.dart';
 import '../../../core/vision/vision_kit.dart';
+import '../../core/media/media_blur.dart';
 
 /// Persistent account & session housekeeping store (R01–R04, R59).
 class AccountStore {
@@ -459,6 +460,14 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                                                   VToggle(value: w.liveVideo, onChanged: w.onLiveVideo),
                                                   sub: 'Off saves GPU on resting Home',
                                                 ),
+                                              ValueListenableBuilder<bool>(
+                                                valueListenable: MediaBlur.enabled,
+                                                builder: (_, on, __) => _row(
+                                                  'Wallpaper Blur',
+                                                  VToggle(value: on, onChanged: (v) => MediaBlur.set(v)),
+                                                  sub: 'Pauses the wallpaper, blurs one snapshot',
+                                                ),
+                                              ),
                                               const Padding(
                                                 padding: EdgeInsets.symmetric(vertical: 4),
                                                 child: Divider(height: 0.5, color: Color(0x28FFFFFF)),

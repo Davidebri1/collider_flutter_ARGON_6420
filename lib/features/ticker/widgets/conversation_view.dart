@@ -31,6 +31,9 @@ class ConversationView extends StatefulWidget {
   /// Fills the height it is given (the side-by-side pane): the messages take the room, the entry box sits at the foot.
   final bool fill;
 
+  /// Whether to show the per-conversation embedded composer at the foot (set false inside consolidated Home wrapper).
+  final bool showComposer;
+
   const ConversationView({
     super.key,
     required this.item,
@@ -46,6 +49,7 @@ class ConversationView extends StatefulWidget {
     this.onMic,
     this.attached = false,
     this.fill = false,
+    this.showComposer = true,
   });
 
   @override
@@ -117,7 +121,7 @@ class _ConversationViewState extends State<ConversationView> {
         }
         Drafts.touch();
       }
-    } catch (_) {}
+    } catch (e) { debugPrint('<swallowed error> ' + e.toString()); }
   }
 
   Future<void> _save(TickerMessage m) async {
@@ -277,25 +281,27 @@ class _ConversationViewState extends State<ConversationView> {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        // Unified Collider Composer with full + Options, isolated to reply:<modelId>.
-        FloatingPrompt(
-          draftId: 'reply:${item.modelDef.id}',
-          embedded: true,
-          maxOptionsHeight: maxOptsH,
-          hintText: 'Enter message',
-          busy: item.isStreaming,
-          mode: _replyMode,
-          incognito: _replyIncognito,
-          voice: widget.voice,
-          onVoiceChat: widget.onVoiceChat,
-          onMic: widget.onMic,
-          onMode: (m) => setState(() => _replyMode = m),
-          onIncognito: (v) => setState(() => _replyIncognito = v),
-          onSubmitPrompt: (text, files) {
-            widget.onSendReply?.call(text, files);
-          },
-        ),
+        if (widget.showComposer) ...[
+          const SizedBox(height: 4),
+          // Unified Collider Composer with full + Options, isolated to reply:<modelId>.
+          FloatingPrompt(
+            draftId: 'reply:${item.modelDef.id}',
+            embedded: true,
+            maxOptionsHeight: maxOptsH,
+            hintText: 'Enter message',
+            busy: item.isStreaming,
+            mode: _replyMode,
+            incognito: _replyIncognito,
+            voice: widget.voice,
+            onVoiceChat: widget.onVoiceChat,
+            onMic: widget.onMic,
+            onMode: (m) => setState(() => _replyMode = m),
+            onIncognito: (v) => setState(() => _replyIncognito = v),
+            onSubmitPrompt: (text, files) {
+              widget.onSendReply?.call(text, files);
+            },
+          ),
+        ],
       ],
     );
       },

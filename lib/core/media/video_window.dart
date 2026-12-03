@@ -19,20 +19,29 @@ import '../vision/vision_kit.dart';
 class VideoWindow extends StatefulWidget {
   final String url;
   final String? poster;
+  final String title;
   final VoidCallback onClose;
   final List<Widget> actions;
   final bool active;
 
-  const VideoWindow({super.key, required this.url, this.poster, required this.onClose, this.actions = const [], this.active = true});
+  const VideoWindow({
+    super.key,
+    required this.url,
+    this.poster,
+    this.title = 'Spatial Playback',
+    required this.onClose,
+    this.actions = const [],
+    this.active = true,
+  });
 
   @override
   State<VideoWindow> createState() => _VideoWindowState();
 }
 
 class _VideoWindowState extends State<VideoWindow> with SingleTickerProviderStateMixin {
-  static const _share = 0.6; // of the space the window sits in (reference: 590 / 960)
-  static const _barShare = 0.57; // of the window's width (reference: 335 / 590)
-  static const _barH = 40.0;
+  static const _share = 0.72;
+  static const _barShare = 0.88;
+  static const _barH = 74.0;
 
   VideoPlayerController? _c;
   double _volume = 0; // starts silent, as a looping wallpaper should
@@ -120,14 +129,23 @@ class _VideoWindowState extends State<VideoWindow> with SingleTickerProviderStat
     _volumeFold = Timer(const Duration(milliseconds: 1600), () => mounted ? setState(() => _volumeOpen = false) : null);
   }
 
+  String _fmt(Duration d) {
+    final s = d.inSeconds;
+    final m = (s ~/ 60).toString().padLeft(2, '0');
+    final rem = (s % 60).toString().padLeft(2, '0');
+    return '$m:$rem';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = _c;
     final v = c?.value;
     final ready = v != null && v.isInitialized;
     final ar = ready && v.aspectRatio > 0 ? v.aspectRatio : 16 / 9;
-    final d = ready ? v.duration.inMilliseconds : 0;
-    final f = d == 0 ? 0.0 : (v!.position.inMilliseconds / d).clamp(0.0, 1.0);
+    final dur = ready ? v.duration : Duration.zero;
+    final pos = ready ? v.position : Duration.zero;
+    final d = dur.inMilliseconds;
+    final f = d == 0 ? 0.0 : (pos.inMilliseconds / d).clamp(0.0, 1.0);
     final rise = CurvedAnimation(parent: _in, curve: const Cubic(0.2, 0.9, 0.25, 1));
     return MouseRegion(
       onHover: (_) => _touch(),
@@ -141,46 +159,75 @@ class _VideoWindowState extends State<VideoWindow> with SingleTickerProviderStat
           ),
         ),
         child: LayoutBuilder(builder: (context, box) {
-          // the reference's share of the width, never so small the bar's seven controls do not fit
-          var picW = (box.maxWidth * _share).clamp(300.0, box.maxWidth);
+          var picW = (box.maxWidth * _share).clamp(290.0, box.maxWidth - 28.0);
           var picH = picW / ar;
-          final maxH = box.maxHeight * 0.7;
+          final maxH = box.maxHeight * 0.68;
           if (picH > maxH) {
             picH = maxH;
             picW = picH * ar;
           }
-          final barW = (picW * _barShare).clamp(320.0, box.maxWidth);
+          final barW = (picW * _barShare).clamp(284.0, box.maxWidth - 36.0);
           return Center(
             child: GestureDetector(
-              onTap: _touch, // a tap on the player stays in it; a tap around it closes the overlay
+              onTap: _touch,
               child: SizedBox(
                 width: picW > barW ? picW : barW,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // the window: the picture only
+                    // Picture window
                     Container(
                       width: picW,
                       height: picH,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(VRadius.lg),
-                        boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 40, offset: Offset(0, 18))],
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: const [BoxShadow(color: Color(0x88000000), blurRadius: 42, offset: Offset(0, 18))],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(VRadius.lg),
-                        child: ready
-                            ? FittedBox(fit: BoxFit.cover, child: SizedBox(width: v.size.width, height: v.size.height, child: VideoPlayer(c!)))
-                            : (widget.poster != null && widget.poster!.isNotEmpty
-                                ? Image.asset(widget.poster!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black))
-                                : const ColoredBox(color: Colors.black)),
+                        borderRadius: BorderRadius.circular(24),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ready
+                                ? FittedBox(fit: BoxFit.cover, child: SizedBox(width: v.size.width, height: v.size.height, child: VideoPlayer(c!)))
+                                : (widget.poster != null && widget.poster!.isNotEmpty
+                                    ? Image.asset(widget.poster!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black))
+                                    : const ColoredBox(color: Colors.black)),
+                            // Top-right close glyph
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: AnimatedOpacity(
+                                opacity: _chrome ? 1 : 0,
+                                duration: const Duration(milliseconds: 300),
+                                child: VPress(
+                                  onTap: widget.onClose,
+                                  tooltip: 'Close',
+                                  child: const SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.close_rounded,
+                                        size: 19,
+                                        color: Colors.white,
+                                        shadows: [Shadow(color: Color(0xCC000000), blurRadius: 8)],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    // the ornament rides over the window's lower edge
+                    // Figma 417-8630 frosted floating Spatial Video Player control capsule
                     Transform.translate(
-                      offset: const Offset(0, -_barH * 0.28),
+                      offset: const Offset(0, -_barH * 0.34),
                       child: AnimatedOpacity(
                         opacity: _chrome ? 1 : 0,
-                        duration: const Duration(milliseconds: 420),
+                        duration: const Duration(milliseconds: 380),
                         curve: Curves.easeOut,
                         child: IgnorePointer(
                           ignoring: !_chrome,
@@ -191,52 +238,111 @@ class _VideoWindowState extends State<VideoWindow> with SingleTickerProviderStat
                               children: [
                                 VGlass(
                                   material: VMaterial.elevated,
-                                  radius: VRadius.full,
-                                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                                  child: SizedBox(
-                                    height: _barH,
-                                    child: Row(
-                                      children: [
-                                        _Plain(icon: Icons.close_rounded, onTap: widget.onClose),
-                                        _Plain(icon: Icons.replay_10_rounded, onTap: () => _skip(-10)),
-                                        _Plain(
-                                          icon: ready && v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                          size: 22,
-                                          onTap: () {
-                                            if (!ready) return;
-                                            v.isPlaying ? c!.pause() : c!.play();
-                                            _touch();
-                                          },
-                                        ),
-                                        _Plain(icon: Icons.forward_10_rounded, onTap: () => _skip(10)),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: LayoutBuilder(
-                                            builder: (_, b) => GestureDetector(
-                                              behavior: HitTestBehavior.opaque,
-                                              onTapDown: (e) => _seek(e.localPosition.dx, b.maxWidth),
-                                              onHorizontalDragUpdate: (e) => _seek(e.localPosition.dx, b.maxWidth),
-                                              child: SizedBox(height: _barH, child: Center(child: _Line(value: f))),
+                                  radius: 24,
+                                  padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Row 1: Timestamps + Blue Scrubber Track
+                                      Row(
+                                        children: [
+                                          Text(
+                                            _fmt(pos),
+                                            style: VType.geist(10.0, weight: FontWeight.w500, color: const Color(0xCCFFFFFF)),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: LayoutBuilder(
+                                              builder: (_, b) => GestureDetector(
+                                                behavior: HitTestBehavior.opaque,
+                                                onTapDown: (e) => _seek(e.localPosition.dx, b.maxWidth),
+                                                onHorizontalDragUpdate: (e) => _seek(e.localPosition.dx, b.maxWidth),
+                                                child: SizedBox(height: 18, child: Center(child: _Line(value: f))),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        _Plain(
-                                          icon: _volume > 0 ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-                                          onTap: () => _setVolume(_volume > 0 ? 0 : 0.8),
-                                        ),
-                                        _Plain(
-                                          icon: Icons.more_horiz_rounded,
-                                          onTap: () {
-                                            setState(() => _more = !_more);
-                                            _touch();
-                                          },
-                                        ),
-                                      ],
-                                    ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            _fmt(dur),
+                                            style: VType.geist(10.0, weight: FontWeight.w500, color: const Color(0x8FFFFFFF)),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      // Row 2: Transport + White Play/Pause Orb + Title + Spatial Badge + Volume + Fullscreen/Close
+                                      Row(
+                                        children: [
+                                          _Plain(icon: Icons.skip_previous_rounded, size: 17, onTap: () => _skip(-10)),
+                                          const SizedBox(width: 4),
+                                          VPress(
+                                            onTap: () {
+                                              if (!ready) return;
+                                              v.isPlaying ? c!.pause() : c!.play();
+                                              _touch();
+                                            },
+                                            tooltip: ready && v.isPlaying ? 'Pause' : 'Play',
+                                            child: Container(
+                                              width: 28,
+                                              height: 28,
+                                              decoration: const BoxDecoration(
+                                                color: Colors.white,
+                                                shape: BoxShape.circle,
+                                                boxShadow: [BoxShadow(color: Color(0x55FFFFFF), blurRadius: 10)],
+                                              ),
+                                              child: Icon(
+                                                ready && v.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                                size: 18,
+                                                color: const Color(0xFF0A0A0E),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          _Plain(icon: Icons.skip_next_rounded, size: 17, onTap: () => _skip(10)),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              widget.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: VType.geist(10.8, weight: FontWeight.w600, color: Colors.white),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0x1EFFFFFF),
+                                              borderRadius: BorderRadius.circular(VRadius.full),
+                                              border: Border.all(color: const Color(0x28FFFFFF), width: 0.6),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const Icon(Icons.graphic_eq_rounded, size: 10.5, color: Color(0xCCFFFFFF)),
+                                                const SizedBox(width: 3),
+                                                Text(
+                                                  'Spatial',
+                                                  style: VType.geist(9.0, weight: FontWeight.w600, color: const Color(0xE6FFFFFF)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          _Plain(
+                                            icon: _volume > 0 ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                                            size: 16,
+                                            onTap: () => _setVolume(_volume > 0 ? 0 : 0.8),
+                                          ),
+                                          _Plain(
+                                            icon: Icons.fullscreen_exit_rounded,
+                                            size: 16,
+                                            onTap: widget.onClose,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                // under the bar, only while in use: the volume slider, or the more actions
                                 AnimatedSize(
                                   duration: VMotion.base,
                                   curve: Curves.easeOutCubic,
@@ -297,14 +403,19 @@ class _Line extends StatelessWidget {
           height: 4,
           width: double.infinity,
           child: Stack(children: [
-            const Positioned.fill(child: ColoredBox(color: Color(0x40FFFFFF))),
-            FractionallySizedBox(widthFactor: value, heightFactor: 1, alignment: Alignment.centerLeft, child: const ColoredBox(color: Color(0xE6FFFFFF))),
+            const Positioned.fill(child: ColoredBox(color: Color(0x36FFFFFF))),
+            FractionallySizedBox(
+              widthFactor: value,
+              heightFactor: 1,
+              alignment: Alignment.centerLeft,
+              child: const ColoredBox(color: Color(0xFF0A84FF)),
+            ),
           ]),
         ),
       );
 }
 
-/// A control in the bar: a glyph with a 34 x 32 target.
+/// A control in the bar: crisp glyph with generous hit target.
 class _Plain extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -314,7 +425,7 @@ class _Plain extends StatelessWidget {
   @override
   Widget build(BuildContext context) => VPress(
         onTap: onTap,
-        child: SizedBox(width: 34, height: 32, child: Icon(icon, size: size, color: const Color(0xE6FFFFFF))),
+        child: SizedBox(width: 28, height: 28, child: Icon(icon, size: size, color: const Color(0xE6FFFFFF))),
       );
 }
 

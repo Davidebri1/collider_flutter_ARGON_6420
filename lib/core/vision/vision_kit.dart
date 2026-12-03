@@ -555,24 +555,27 @@ class VOrnamentRail extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: VHue.green.withValues(alpha: i == active ? 0.28 : 0.14),
-                      border: Border.all(
-                        color: VHue.green.withValues(alpha: i == active ? 0.68 : 0.32),
-                        width: i == active ? 0.95 : 0.6,
-                      ),
                       boxShadow: i == active
-                          ? VShadow.emissive(
-                              VHue.green,
-                              intensity: 0.75,
-                            )
+                          ? [
+                              BoxShadow(
+                                color: VHue.green.withValues(alpha: 0.40),
+                                blurRadius: 16,
+                                spreadRadius: -2,
+                              ),
+                            ]
                           : null,
                     ),
-                    child: Icon(
-                      items[i].icon,
-                      size: compact ? (horizontal ? 15 : 18) : 20,
-                      color: dim.contains(i)
-                          ? const Color(0x59FFFFFF)
-                          : (i == active ? Colors.white : VHue.green),
+                    child: AnimatedScale(
+                      scale: i == active ? 1.08 : 1.0,
+                      duration: VMotion.fast,
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        items[i].icon,
+                        size: compact ? (horizontal ? 16 : 19) : 21,
+                        color: dim.contains(i)
+                            ? const Color(0x59FFFFFF)
+                            : (i == active ? Colors.white : VHue.green.withValues(alpha: 0.88)),
+                      ),
                     ),
                   ),
                   SizedBox(height: horizontal ? 2 : 3),
