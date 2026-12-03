@@ -274,12 +274,12 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                         _previewed.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: VType.fraunces(
-                          20.0,
-                          weight: FontWeight.w500,
+                        style: VType.geist(
+                          19.5,
+                          weight: FontWeight.w600,
                           color: Colors.white,
                           height: 1.12,
-                          letterSpacing: -0.35,
+                          letterSpacing: -0.3,
                           shadows: const [Shadow(color: Color(0xD9000000), blurRadius: 10, offset: Offset(0, 2))],
                         ),
                       ),

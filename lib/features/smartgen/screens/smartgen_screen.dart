@@ -298,19 +298,30 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
                       ),
                     ),
                   ),
-                // Genie floats bottom-right; minimizes to the rail.
-                if (_genieOpen && !_genieMinimized)
-                  Positioned(
-                    right: 14,
-                    bottom: 76,
-                    child: SmartGeniePanel(
-                      store: _store,
-                      isPro: widget.isPro,
-                      isElite: widget.isElite,
-                      onClose: () => setState(() => _genieOpen = false),
-                      onMinimize: () => setState(() => _genieMinimized = true),
+                // Genie floats bottom-right within window bounds; tap outside or Esc dismisses cleanly.
+                if (_genieOpen && !_genieMinimized) ...[
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: () => setState(() => _genieOpen = false),
                     ),
                   ),
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    bottom: 70,
+                    child: Align(
+                      alignment: Alignment.bottomRight,
+                      child: SmartGeniePanel(
+                        store: _store,
+                        isPro: widget.isPro,
+                        isElite: widget.isElite,
+                        onClose: () => setState(() => _genieOpen = false),
+                        onMinimize: () => setState(() => _genieMinimized = true),
+                      ),
+                    ),
+                  ),
+                ],
                 // Note: the permanent bottom nav bar lives at the app shell
                 // level (PermanentNavBar in main.dart) — SmartGen does not
                 // render its own. Contextual options live in the side nav

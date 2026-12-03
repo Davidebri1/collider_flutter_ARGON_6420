@@ -31,22 +31,43 @@ class DocumentsScreen extends StatelessWidget {
           child: SizedBox(
             width: w,
             height: h,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: VGlass(
-                    material: VMaterial.work,
-                    radius: 24,
-                    child: ClipRRect(borderRadius: BorderRadius.circular(24), child: HtmlPage(src: _src)),
-                  ),
+            child: VGlass(
+              material: VMaterial.work,
+              radius: 24,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                      color: VColors.glassResting,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              (fileName != null && fileName!.trim().isNotEmpty) ? fileName! : 'Documents',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.fade,
+                              style: VType.headline().copyWith(fontSize: 15.0, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          VCircleButton(
+                            icon: Icons.close_rounded,
+                            size: 28,
+                            tooltip: 'Close Documents',
+                            onTap: onClose,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(height: 0.6, color: const Color(0x1EFFFFFF)),
+                    Expanded(child: HtmlPage(src: _src)),
+                  ],
                 ),
-                Positioned(
-                  top: -12,
-                  right: -12,
-                  child: VCircleButton(icon: Icons.close_rounded, size: 32, tooltip: 'Close Documents', floating: true, onTap: onClose),
-                ),
-              ],
+              ),
             ),
           ),
         ),

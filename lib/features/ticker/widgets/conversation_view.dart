@@ -194,7 +194,7 @@ class _ConversationViewState extends State<ConversationView> {
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
-                        style: VType.headline().copyWith(fontSize: 12.0, height: 15 / 12.0),
+                        style: VType.headline().copyWith(fontSize: 13.5, height: 1.25),
                       ),
                       Row(
                         children: [
@@ -216,7 +216,7 @@ class _ConversationViewState extends State<ConversationView> {
                               style: VType.caption(
                                 color: Color.lerp(VColors.textSecondary, item.modelDef.providerColor, 0.35) ?? VColors.textSecondary,
                                 weight: FontWeight.w600,
-                              ).copyWith(fontSize: 10.0),
+                              ).copyWith(fontSize: 11.5),
                             ),
                           ),
                         ],
@@ -267,10 +267,10 @@ class _ConversationViewState extends State<ConversationView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             isUser
-                                ? Text(m.text, style: VType.callout(weight: FontWeight.w400).copyWith(fontSize: 11.5, height: 1.38))
-                                : MdText(m.text, style: VType.callout(weight: FontWeight.w400).copyWith(fontSize: 11.5, height: 1.38)),
-                            const SizedBox(height: 2),
-                            Text(time, style: VType.caption(color: VColors.textTertiary).copyWith(fontSize: 9.5, height: 12 / 10)),
+                                ? Text(m.text, style: VType.body(weight: FontWeight.w400).copyWith(fontSize: 13.0, height: 1.4))
+                                : MdText(m.text, style: VType.body(weight: FontWeight.w400).copyWith(fontSize: 13.0, height: 1.4)),
+                            const SizedBox(height: 3),
+                            Text(time, style: VType.caption(color: VColors.textTertiary).copyWith(fontSize: 10.5, height: 1.2)),
                           ],
                         ),
                       ),

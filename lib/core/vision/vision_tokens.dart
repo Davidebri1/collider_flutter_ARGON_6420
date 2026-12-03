@@ -130,14 +130,14 @@ class VShadow {
 
 class VType {
   VType._();
-  static const double xxs = 10.5; // Hierarchy 7: Spatial Ornament / Micro Caption (10.5pt)
-  static const double xs = 11.0; // Hierarchy 6: Metadata Caption (11.0pt)
-  static const double sm = 11.5; // Hierarchy 5: Message Body & Summary (11.5pt)
-  static const double md = 11.5; // Hierarchy 5: Message Body & Summary (11.5pt)
-  static const double rowHdr = 12.5; // Hierarchy 4: Model Name / Card Header (12.5pt)
-  static const double lg = 15.5; // Hierarchy 3: Section Header
-  static const double xl = 17.5; // Hierarchy 3+: Sub-window Title
-  static const double xxl = 19.5; // Hierarchy 2: Window Title
+  static const double xxs = 11.0; // Hierarchy 7: Spatial Ornament / Micro Caption (11.0pt)
+  static const double xs = 11.5; // Hierarchy 6: Metadata Caption (11.5pt)
+  static const double sm = 13.0; // Hierarchy 5: Interactive Control / Composer (13.0pt)
+  static const double md = 13.5; // Hierarchy 5: Message Body & Summary (13.5pt)
+  static const double rowHdr = 14.0; // Hierarchy 4: Model Name / Card Header (14.0pt)
+  static const double lg = 16.0; // Hierarchy 3: Section Header
+  static const double xl = 18.0; // Hierarchy 3+: Sub-window Title
+  static const double xxl = 20.0; // Hierarchy 2: Window Title
   static const double displaySm = 24.0; // Hierarchy 1: Display
   static const double displayMd = 30.0;
   static const double displayLg = 36.0;

@@ -23,46 +23,29 @@ class PermanentNavBar extends StatelessWidget {
   });
 
   Widget _item({
+    required String iconKey,
     required IconData icon,
     required String label,
-    required Color color,
     required bool selected,
     required VoidCallback onTap,
     required bool compact,
   }) {
-    final btnSize = compact ? 38.0 : 42.0;
+    final btnSize = compact ? 34.0 : 38.0;
     return Semantics(
       button: true,
       label: label,
       child: VPress(
         onTap: onTap,
         tooltip: label,
-        child: AnimatedContainer(
+        child: AnimatedScale(
+          scale: selected ? 1.06 : 1.0,
           duration: VMotion.fast,
-          width: btnSize,
-          height: btnSize,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: color.withValues(alpha: 0.45),
-                      blurRadius: 16,
-                      spreadRadius: -2,
-                    ),
-                  ]
-                : null,
-          ),
-          child: AnimatedScale(
-            scale: selected ? 1.12 : 1.0,
-            duration: VMotion.fast,
-            curve: Curves.easeOutCubic,
-            child: Icon(
-              icon,
-              size: compact ? 20 : 22,
-              color: selected ? Colors.white : color,
-            ),
+          curve: Curves.easeOutCubic,
+          child: VOsAppIcon(
+            iconKey: iconKey,
+            fallbackIcon: icon,
+            size: btnSize,
+            selected: selected,
           ),
         ),
       ),
@@ -86,34 +69,34 @@ class PermanentNavBar extends StatelessWidget {
         material: VMaterial.elevated,
         radius: VRadius.full,
         padding: EdgeInsets.symmetric(
-          horizontal: compact ? 10 : 12,
-          vertical: compact ? 6 : 7,
+          horizontal: compact ? 13 : 15,
+          vertical: compact ? 7 : 8,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             _item(
-              icon: Icons.chat_bubble_rounded,
-              label: 'Chat',
-              color: VHue.blue,
+              iconKey: 'home',
+              icon: Icons.home_rounded,
+              label: 'Home',
               selected: (activeDrawer == null && !isComposerSummoned) || isComposerSummoned,
               onTap: onHome,
               compact: compact,
             ),
-            SizedBox(width: compact ? 10 : 12),
+            SizedBox(width: compact ? 14 : 16),
             _item(
+              iconKey: 'apps',
               icon: Icons.grid_view_rounded,
               label: 'Apps',
-              color: VHue.orange,
               selected: activeDrawer == 'apps',
               onTap: onApps,
               compact: compact,
             ),
-            SizedBox(width: compact ? 10 : 12),
+            SizedBox(width: compact ? 14 : 16),
             _item(
+              iconKey: 'settings',
               icon: Icons.settings_rounded,
               label: 'Settings',
-              color: VHue.green,
               selected: activeDrawer == 'settings',
               onTap: onSettings,
               compact: compact,

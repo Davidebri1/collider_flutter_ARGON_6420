@@ -100,6 +100,15 @@ class Tunnel:
                 pass
             time.sleep(3)
         time.sleep(5)
+        try:
+            kv_cmd = shutil.which("npx") or shutil.which("npx.cmd") or "npx"
+            subprocess.run(
+                [kv_cmd, "wrangler", "kv", "key", "put", "--remote", "--namespace-id=8adb124b3408401ebf36754e144b5a85", "target_6420", self.url],
+                cwd=self.root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                creationflags=(0x08000000 if os.name == "nt" else 0),
+            )
+        except Exception as e:
+            print("kv target_6420 write err", str(e)[:80])
         for _ in range(5):
             try:
                 req = urllib.request.Request(ep + "/set", data=json.dumps({"url": self.url}).encode(), headers={

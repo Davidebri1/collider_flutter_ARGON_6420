@@ -13,7 +13,9 @@ String modelShortBadge(ModelDef def) {
   if (id.contains('nano') && id.contains('nemotron')) return 'Nano';
   if (id.contains('lightning')) return 'Light';
   if (id.contains('mistral')) return 'Mistral';
-  if (id.contains('minimax')) return 'MM3';
+  if (id.contains('minimax')) return 'MM3.1';
+  if (id.contains('step-5') || id.contains('stepfun')) return 'Step 5';
+  if (id.contains('gpt-oss')) return 'GPT OSS';
   if (id.contains('glm')) return 'GLM';
   if (id.contains('gpt-5-nano')) return 'GPT-5N';
   if (id.contains('gemini-3-6')) return 'G3.6';
@@ -21,9 +23,26 @@ String modelShortBadge(ModelDef def) {
   if (id.contains('deepseek')) return 'DS-V3';
   if (id.contains('qwen')) return 'Qwen';
   if (id.contains('llama')) return 'Llama';
-  if (def.short.isNotEmpty && def.short.length <= 6) return def.short;
+  if (def.short.isNotEmpty && def.short.length <= 7) return def.short;
   final parts = label.trim().split(RegExp(r'\s+'));
   return parts.length > 1 ? parts.last : label;
+}
+
+String _fallbackSummaryFromConversation(TickerItem item) {
+  for (int i = item.conversation.length - 1; i >= 0; i--) {
+    final m = item.conversation[i];
+    if (m.sender == 'model' && m.text.trim().isNotEmpty) {
+      var clean = m.text
+          .replaceAll(RegExp(r'\*\*|__|`'), '')
+          .replaceFirst(RegExp(r'^\s*(#+|[-*>])\s+'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      final sent = RegExp(r'^(.{12,130}?[.!?])(?:\s|$)').firstMatch(clean);
+      if (sent != null) return sent.group(1)!.trim();
+      return clean.length > 120 ? '${clean.substring(0, 117).trimRight()}...' : clean;
+    }
+  }
+  return '';
 }
 
 /// One unique simplified latest-message takeaway paired with the models holding that position.
@@ -47,6 +66,14 @@ List<UniqueSummaryGroup> groupUniqueSummaries(
   final assigned = <String>{};
   final result = <UniqueSummaryGroup>[];
 
+  String effectiveSummary(TickerItem it) {
+    final srv = (serverSummaries[it.modelDef.id] ?? '').trim();
+    if (srv.isNotEmpty) return srv;
+    final direct = it.summary.trim();
+    if (direct.isNotEmpty) return direct;
+    return _fallbackSummaryFromConversation(it);
+  }
+
   if (serverGroups.isNotEmpty) {
     for (final rawGroup in serverGroups) {
       final matched = <TickerItem>[];
@@ -55,14 +82,14 @@ List<UniqueSummaryGroup> groupUniqueSummaries(
         final item = byId[mid];
         if (item == null || !assigned.add(mid)) continue;
         matched.add(item);
-        final candidate = (serverSummaries[mid] ?? item.summary).trim();
+        final candidate = effectiveSummary(item);
         if ((header == null || header.isEmpty) && candidate.isNotEmpty) {
           header = candidate;
         }
       }
       if (matched.isNotEmpty) {
         result.add(UniqueSummaryGroup(
-          summary: (header != null && header.isNotEmpty) ? header : 'Open conversation…',
+          summary: (header != null && header.isNotEmpty) ? header : 'Generating summary…',
           items: matched,
         ));
       }
@@ -79,10 +106,10 @@ List<UniqueSummaryGroup> groupUniqueSummaries(
   }
 
   for (final item in remaining) {
-    final raw = (serverSummaries[item.modelDef.id] ?? item.summary).trim();
+    final raw = effectiveSummary(item);
     if (raw.isEmpty) {
-      final pendingKey = '__pending_${item.modelDef.id}';
-      displaySummary[pendingKey] = item.isStreaming ? 'Thinking…' : 'Open conversation…';
+      final pendingKey = item.isStreaming ? '__pending_streaming' : '__pending_ready';
+      displaySummary[pendingKey] = item.isStreaming ? 'Generating summary…' : 'Awaiting response';
       (groups[pendingKey] ??= []).add(item);
       continue;
     }
@@ -160,7 +187,7 @@ class UniqueSummaryTicker extends StatelessWidget {
     if (groups.isEmpty) return const SizedBox.shrink();
 
     final totalModels = items.length;
-    final hasAnyFinished = items.any((it) => it.summary.trim().isNotEmpty);
+    final hasAnyFinished = items.any((it) => it.summary.trim().isNotEmpty || _fallbackSummaryFromConversation(it).isNotEmpty);
 
     Widget buildColumn(int index, UniqueSummaryGroup g) {
       final groupIds = [for (final it in g.items) it.modelDef.id];
@@ -221,10 +248,11 @@ class UniqueSummaryTicker extends StatelessWidget {
                         ),
                         child: Text(
                           'Consensus',
-                          style: VType.geist(
-                            compact ? 8.8 : 9.4,
+                          style: VType.caption(
                             weight: FontWeight.w700,
                             color: Colors.white,
+                          ).copyWith(
+                            fontSize: compact ? 10.0 : 10.8,
                             height: 1.15,
                             letterSpacing: 0.1,
                           ),
@@ -232,17 +260,18 @@ class UniqueSummaryTicker extends StatelessWidget {
                       ),
                     ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: isWinner ? const Color(0x28FFFFFF) : const Color(0x14FFFFFF),
                       borderRadius: BorderRadius.circular(VRadius.full),
                     ),
                     child: Text(
                       ratioLabel,
-                      style: VType.geist(
-                        compact ? 9.0 : 9.5,
+                      style: VType.caption(
                         weight: FontWeight.w600,
                         color: isWinner ? Colors.white : VColors.textSecondary,
+                      ).copyWith(
+                        fontSize: compact ? 10.2 : 11.0,
                         height: 1.15,
                       ),
                     ),
@@ -285,10 +314,11 @@ class UniqueSummaryTicker extends StatelessWidget {
               // Summary Header Text (flows cleanly inside column card)
               Text(
                 g.summary,
-                style: VOneLine.rowStyle.copyWith(
+                style: VType.body(
                   color: isGroupSelected ? VColors.textPrimary : VColors.textSecondary,
-                  fontSize: compact ? 10.2 : 11.0,
-                  fontWeight: FontWeight.w500,
+                  weight: FontWeight.w500,
+                ).copyWith(
+                  fontSize: compact ? 11.8 : 12.6,
                   height: 1.32,
                 ),
               ),
@@ -314,7 +344,8 @@ class UniqueSummaryTicker extends StatelessWidget {
     }
 
     // Establish hierarchy across side-by-side columns; wrap cleanly into additional rows below (never scroll horizontally).
-    // In narrow compact split mode (`leftColW`), use 1 full column per row so text stays readable; in full Home width, use 2-3 columns per row.
+    // When split beside an open ConversationView (`compact`), give each group the full left column width so text stays readable;
+    // in Home columnar view, show 2-3 columns side-by-side horizontally.
     final int perRow = compact ? 1 : (groups.length <= 1 ? 1 : (groups.length == 3 ? 3 : 2));
     final rowsList = <List<int>>[];
     for (int i = 0; i < groups.length; i += perRow) {
@@ -412,10 +443,11 @@ class _ModelVoteChip extends StatelessWidget {
               badgeName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: VType.geist(
-                compact ? 9.5 : 10.2,
+              style: VType.caption(
                 weight: selected ? FontWeight.w700 : FontWeight.w600,
                 color: Colors.white,
+              ).copyWith(
+                fontSize: compact ? 10.5 : 11.2,
                 height: 1.15,
               ),
             ),

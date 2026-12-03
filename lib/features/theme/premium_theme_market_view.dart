@@ -425,7 +425,7 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                                   return Center(
                                     child: SingleChildScrollView(
                                       physics: const BouncingScrollPhysics(),
-                                      padding: EdgeInsets.fromLTRB(66, 4, 14, isMobile ? 78 : 40),
+                                      padding: EdgeInsets.fromLTRB(isMobile ? 84 : 96, 4, 14, isMobile ? 78 : 40),
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
@@ -538,14 +538,22 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
     final isCurrent = i == _index;
     final showReflection = a <= 1.5;
     final frames = _framesFor(i, t);
-    Widget picture() => frames == null
-        ? (t.videoPath != null ? const ColoredBox(color: Color(0xFF07090F)) : _Poster(theme: t))
-        : ValueListenableBuilder<ui.Image?>(
+    Widget picture() {
+      final posterFallback = _Poster(theme: t);
+      if (frames == null) return posterFallback;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          posterFallback,
+          ValueListenableBuilder<ui.Image?>(
             valueListenable: frames,
             builder: (_, img, __) => img == null
-                ? const ColoredBox(color: Color(0xFF07090F))
+                ? const SizedBox.shrink()
                 : NativeStageFrame(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.medium, adaptiveStageFit: false),
-          );
+          ),
+        ],
+      );
+    }
     return Transform(
       alignment: Alignment.center,
       transform: m,
@@ -596,9 +604,9 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                                 t.name,
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: VType.fraunces(
+                                style: VType.geist(
                                   isCurrent ? 13.8 : 11.2,
-                                  weight: FontWeight.w500,
+                                  weight: FontWeight.w600,
                                   color: Colors.white,
                                   height: 1.14,
                                   letterSpacing: -0.25,
@@ -960,6 +968,16 @@ class _Poster extends StatelessWidget {
           );
         }
         ThemeBlurCache.instance.ensurePoster(theme.assetPath);
+        if (theme.assetPath.startsWith('http://') || theme.assetPath.startsWith('https://')) {
+          return Image.network(
+            theme.assetPath,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+            frameBuilder: (_, child, frame, sync) => frame == null && !sync ? empty : child,
+            errorBuilder: (_, __, ___) => empty,
+          );
+        }
         return Image.asset(
           theme.assetPath,
           fit: BoxFit.fill,
@@ -1041,7 +1059,7 @@ class _CategorySlotWheel extends StatelessWidget {
             stops: [0.0, 0.20, 0.80, 1.0],
           ).createShader(r),
           child: SizedBox(
-            width: 62,
+            width: 82,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1056,9 +1074,9 @@ class _CategorySlotWheel extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 240),
                         curve: Curves.easeOutCubic,
-                        height: 30,
+                        height: 32,
                         alignment: Alignment.centerLeft,
-                        padding: EdgeInsets.only(left: i == selected ? 5 : 2),
+                        padding: EdgeInsets.only(left: i == selected ? 6 : 4, right: 4),
                         decoration: i == selected
                             ? BoxDecoration(
                                 color: const Color(0x1CFFFFFF),
@@ -1076,15 +1094,16 @@ class _CategorySlotWheel extends StatelessWidget {
                               transform: Matrix4.identity()
                                 ..setEntry(3, 2, 0.001)
                                 ..rotateX((i - selected) * 0.26)
-                                ..scaleByDouble(i == selected ? 1.05 : 0.92, i == selected ? 1.05 : 0.92, 1.0, 1.0),
+                                ..scaleByDouble(i == selected ? 1.04 : 0.94, i == selected ? 1.04 : 0.94, 1.0, 1.0),
                               child: Text(
                                 categories[i],
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: VType.geist(
-                                  i == selected ? 11.2 : 9.8,
+                                softWrap: false,
+                                style: VType.callout(
                                   weight: i == selected ? FontWeight.w700 : FontWeight.w500,
                                   color: Colors.white,
+                                ).copyWith(
+                                  fontSize: i == selected ? 12.5 : 11.2,
                                   shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 8)],
                                 ),
                               ),

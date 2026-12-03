@@ -328,11 +328,11 @@ class _FloatingPromptState extends State<FloatingPrompt> {
                           maxLines: embedded ? 3 : 4,
                           cursorColor: VColors.textPrimary,
                           textInputAction: TextInputAction.send,
-                          style: VType.callout(weight: FontWeight.w500).copyWith(fontSize: 11, height: 15 / 11),
+                          style: VType.body(weight: FontWeight.w500).copyWith(fontSize: 13.5, height: 1.32),
                           decoration: InputDecoration(
                             hintText: widget.hintText,
-                            hintStyle: VType.callout(color: const Color(0x99FFFFFF), weight: FontWeight.w400)
-                                .copyWith(fontSize: 11, height: 15 / 11),
+                            hintStyle: VType.body(color: const Color(0x99FFFFFF), weight: FontWeight.w400)
+                                .copyWith(fontSize: 13.5, height: 1.32),
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
@@ -470,7 +470,7 @@ class _Option extends StatelessWidget {
               child: Text(
                 label,
                 maxLines: 1,
-                style: compact ? VType.callout(weight: FontWeight.w500).copyWith(fontSize: 10.5, height: 1.2) : VType.callout(weight: FontWeight.w500),
+                style: compact ? VType.callout(weight: FontWeight.w500).copyWith(fontSize: 12.0, height: 1.2) : VType.callout(weight: FontWeight.w500),
               ),
             ),
             if (on) Icon(Icons.check_rounded, size: compact ? 13 : 15, color: VColors.textPrimary),
@@ -583,10 +583,10 @@ class _SendButtonState extends State<_SendButton> {
   }
 }
 
-/// Collapsible horizontal model-selector ribbon anchored above the composer:
-/// - Vertical fighting-game character-tab strips read bottom-to-top
-/// - Models excluded via Group Toggle smoothly disappear (`opacity 0` + `width 0`)
-/// - Remaining tabs can be granularly toggled on/muted grayed-out directly here.
+/// Collapsible minimalist model-selector bar anchored cleanly above the composer:
+/// - Soft frosted horizontal pills in Public Sans (zero dot rows or techy neon tabs)
+/// - Models excluded via Group Toggle smoothly disappear
+/// - Remaining pills can be toggled on or dimmed for focused follow-ups.
 class ComposerModelRibbon extends StatelessWidget {
   final List<({String id, String shortLabel, String fullLabel, Color color})> models;
   final Set<String> hiddenByGroupIds;
@@ -608,7 +608,11 @@ class ComposerModelRibbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (models.isEmpty) return const SizedBox.shrink();
-    final activeCount = models.where((m) => !hiddenByGroupIds.contains(m.id) && !mutedInRibbonIds.contains(m.id)).length;
+    final visibleModels = [
+      for (final m in models)
+        if (!hiddenByGroupIds.contains(m.id)) m,
+    ];
+    final activeCount = visibleModels.where((m) => !mutedInRibbonIds.contains(m.id)).length;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 5),
@@ -616,10 +620,9 @@ class ComposerModelRibbon extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Compact collapse bar
           VPress(
             onTap: onToggleCollapse,
-            tooltip: collapsed ? 'Show selected models' : 'Collapse model strip',
+            tooltip: collapsed ? 'Show selected models' : 'Hide model strip',
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Row(
@@ -628,30 +631,17 @@ class ComposerModelRibbon extends StatelessWidget {
                     turns: collapsed ? 0.5 : 0.0,
                     duration: VMotion.fast,
                     curve: Curves.easeOutCubic,
-                    child: const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: VColors.textSecondary),
+                    child: const Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: VColors.textSecondary),
                   ),
                   const SizedBox(width: 4),
-                  for (final m in models)
-                    if (!hiddenByGroupIds.contains(m.id))
-                      Container(
-                        width: 5,
-                        height: 5,
-                        margin: const EdgeInsets.only(right: 3),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: mutedInRibbonIds.contains(m.id) ? const Color(0x3DFFFFFF) : m.color,
-                        ),
-                      ),
-                  const Spacer(),
                   Text(
-                    '$activeCount/${models.length}',
-                    style: VType.geist(9.5, weight: FontWeight.w600, color: VColors.textSecondary, height: 1.1),
+                    '$activeCount/${models.length} selected',
+                    style: VType.caption(weight: FontWeight.w500, color: VColors.textSecondary).copyWith(fontSize: 11.0, height: 1.15),
                   ),
                 ],
               ),
             ),
           ),
-          // Collapsible horizontal character-selector ribbon
           AnimatedSize(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -659,7 +649,7 @@ class ComposerModelRibbon extends StatelessWidget {
             child: collapsed
                 ? const SizedBox(width: double.infinity, height: 0)
                 : SizedBox(
-                    height: 38,
+                    height: 28,
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
@@ -667,79 +657,54 @@ class ComposerModelRibbon extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          for (final m in models)
+                          for (final m in visibleModels)
                             () {
-                              final hiddenByGroup = hiddenByGroupIds.contains(m.id);
                               final muted = mutedInRibbonIds.contains(m.id);
-                              final lit = !hiddenByGroup && !muted;
-                              return ClipRect(
-                                child: AnimatedSize(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOutCubic,
+                              final lit = !muted;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: VPress(
+                                  onTap: () => onToggleModel(m.id),
+                                  tooltip: m.fullLabel,
                                   child: AnimatedOpacity(
-                                    duration: const Duration(milliseconds: 180),
-                                    curve: Curves.easeOutCubic,
-                                    opacity: hiddenByGroup ? 0.0 : (muted ? 0.42 : 1.0),
-                                    child: AnimatedScale(
-                                      duration: const Duration(milliseconds: 180),
-                                      curve: Curves.easeOutCubic,
-                                      scale: hiddenByGroup ? 0.65 : 1.0,
-                                      child: hiddenByGroup
-                                          ? const SizedBox(width: 0, height: 38)
-                                          : Padding(
-                                              padding: const EdgeInsets.only(right: 4),
-                                              child: VPress(
-                                                onTap: () => onToggleModel(m.id),
-                                                tooltip: m.fullLabel,
-                                                child: AnimatedContainer(
-                                                  duration: VMotion.fast,
-                                                  width: 24,
-                                                  height: 38,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius: BorderRadius.circular(6),
-                                                    color: lit
-                                                        ? Color.alphaBlend(m.color.withValues(alpha: 0.24), const Color(0x52121622))
-                                                        : const Color(0x2414161D),
-                                                    border: Border.all(
-                                                      color: lit ? m.color.withValues(alpha: 0.82) : const Color(0x28FFFFFF),
-                                                      width: lit ? 0.9 : 0.6,
-                                                    ),
-                                                    boxShadow: lit
-                                                        ? [BoxShadow(color: m.color.withValues(alpha: 0.28), blurRadius: 8, spreadRadius: -2)]
-                                                        : null,
-                                                  ),
-                                                  child: Column(
-                                                    children: [
-                                                      Container(
-                                                        height: 3,
-                                                        decoration: BoxDecoration(
-                                                          color: lit ? m.color : const Color(0x38FFFFFF),
-                                                          borderRadius: const BorderRadius.vertical(top: Radius.circular(5)),
-                                                        ),
-                                                      ),
-                                                      Expanded(
-                                                        child: Center(
-                                                          child: RotatedBox(
-                                                            quarterTurns: 3,
-                                                            child: Text(
-                                                              m.shortLabel,
-                                                              maxLines: 1,
-                                                              overflow: TextOverflow.ellipsis,
-                                                              style: VType.geist(
-                                                                8.5,
-                                                                weight: lit ? FontWeight.w700 : FontWeight.w500,
-                                                                color: lit ? Colors.white : const Color(0x99FFFFFF),
-                                                                height: 1.0,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
+                                    duration: VMotion.fast,
+                                    opacity: lit ? 1.0 : 0.45,
+                                    child: AnimatedContainer(
+                                      duration: VMotion.fast,
+                                      height: 26,
+                                      padding: const EdgeInsets.symmetric(horizontal: 9),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(13),
+                                        color: lit ? const Color(0x28FFFFFF) : const Color(0x10FFFFFF),
+                                        border: Border.all(
+                                          color: lit ? const Color(0x3DFFFFFF) : const Color(0x18FFFFFF),
+                                          width: 0.7,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 5,
+                                            height: 5,
+                                            margin: const EdgeInsets.only(right: 5),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: lit ? m.color : const Color(0x55FFFFFF),
                                             ),
+                                          ),
+                                          Text(
+                                            m.shortLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: VType.caption(
+                                              weight: lit ? FontWeight.w600 : FontWeight.w400,
+                                              color: lit ? Colors.white : VColors.textSecondary,
+                                            ).copyWith(fontSize: 11.5, height: 1.15),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),

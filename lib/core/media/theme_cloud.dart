@@ -44,6 +44,13 @@ class ThemeCloud extends ChangeNotifier {
     await _fetch();
   }
 
+  static const _workerListUrl = 'https://collider-themes.ebridavid.workers.dev/';
+  static const _r2Public = 'https://pub-6263d41408f145baa5b058378744d787.r2.dev/';
+  static const _mediaEdge = 'https://collider-media.ebridavid.workers.dev/';
+
+  static String _edge(String u) =>
+      u.startsWith(_r2Public) ? '$_mediaEdge${u.substring(_r2Public.length)}' : u;
+
   Future<void> _fetch() async {
     try {
       final r = await Dio().get<String>('${ColliderApi.base}/api/themes', options: Options(responseType: ResponseType.plain));
@@ -53,15 +60,78 @@ class ThemeCloud extends ChangeNotifier {
         _failed = false;
         _set(fresh);
         (await SharedPreferences.getInstance()).setString(_prefsKey, body);
-      } else {
-        _failed = true;
-        notifyListeners();
+        return;
       }
     } catch (e) {
+      debugPrint('ThemeCloud proxy: $e');
+    }
+    try {
+      final r = await Dio().get<String>(_workerListUrl, options: Options(responseType: ResponseType.plain));
+      final raw = r.data ?? '';
+      final direct = _parseWorkerListing(raw);
+      if (direct.isNotEmpty) {
+        _failed = false;
+        _set(direct);
+        return;
+      }
+    } catch (e) {
+      debugPrint('ThemeCloud direct: $e');
+    }
+    if (_themes.isEmpty) {
       _failed = true;
-      debugPrint('ThemeCloud: $e');
       notifyListeners();
     }
+  }
+
+  static List<WallpaperTheme> _parseWorkerListing(String body) {
+    final decoded = jsonDecode(body);
+    if (decoded is! List) return const [];
+    final re = RegExp(r'^(\d{2,4})[\s._-]+(.+?)\.(mp4|mov|webm|jpg|jpeg|png|webp|mp3|m4a|wav)$', caseSensitive: false);
+    final groups = <String, Map<String, dynamic>>{};
+    for (final rawItem in decoded) {
+      if (rawItem is! Map) continue;
+      final name = '${rawItem['name'] ?? ''}';
+      final url = _edge('${rawItem['url'] ?? ''}');
+      final kind = '${rawItem['kind'] ?? ''}'.toLowerCase();
+      final m = re.firstMatch(name);
+      if (m == null || url.isEmpty) continue;
+      final id = m.group(1)!;
+      final title = m.group(2)!.replaceAll(RegExp(r'\s*\(v\d+\)\s*$', caseSensitive: false), '').trim();
+      final g = groups.putIfAbsent(id, () => {'id': id, 'name': title, 'tracks': <Map<String, String>>[]});
+      if (kind == 'video' || name.toLowerCase().endsWith('.mp4')) {
+        g['video'] ??= url;
+      } else if (kind == 'image' || RegExp(r'\.(jpg|jpeg|png|webp)$', caseSensitive: false).hasMatch(name)) {
+        g['poster'] ??= url;
+      } else if (kind == 'audio' || RegExp(r'\.(mp3|m4a|wav)$', caseSensitive: false).hasMatch(name)) {
+        (g['tracks'] as List<Map<String, String>>).add({'title': title, 'url': url});
+      }
+    }
+    final out = <WallpaperTheme>[];
+    final keys = groups.keys.toList()..sort();
+    for (final k in keys) {
+      final g = groups[k]!;
+      final video = g['video'] as String?;
+      if (video == null || video.isEmpty) continue;
+      final poster = (g['poster'] as String?) ?? '';
+      final tracksList = g['tracks'] as List<Map<String, String>>;
+      out.add(WallpaperTheme(
+        id: k,
+        name: g['name'] as String,
+        assetPath: poster,
+        videoPath: video,
+        isPremium: true,
+        tier: '',
+        creator: '',
+        collection: '',
+        productId: 'collider.theme.$k',
+        priceLabel: r'$4.99',
+        tracks: [
+          for (int i = 0; i < tracksList.length; i++)
+            AmbientTrack(number: i + 1, title: tracksList[i]['title'] ?? '', duration: '', mood: '', audioUrl: tracksList[i]['url']),
+        ],
+      ));
+    }
+    return out;
   }
 
   void _set(List<WallpaperTheme> t) {

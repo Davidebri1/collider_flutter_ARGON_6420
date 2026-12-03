@@ -577,15 +577,15 @@ class _PreviewState extends State<_Preview> {
                 children: [
                   Text(
                     autoTitle,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: VType.callout(weight: FontWeight.w600).copyWith(fontSize: 11.5),
+                    style: VType.callout(weight: FontWeight.w600).copyWith(fontSize: 13.0, height: 1.25),
                   ),
                   Text(
                     '${def?.label ?? targetMid} · ${s.relativeTime}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: VType.caption(color: hue, weight: FontWeight.w500).copyWith(fontSize: 9.8),
+                    style: VType.caption(color: hue, weight: FontWeight.w500).copyWith(fontSize: 11.0),
                   ),
                 ],
               ),

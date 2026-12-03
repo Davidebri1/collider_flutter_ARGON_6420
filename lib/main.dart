@@ -294,12 +294,12 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     final seen = <String>{};
     final live = <String>[
       for (final m in ModelRoster.allModels.where((m) => !m.isMedia))
-        if (seen.add(m.desc)) m.id,
+        if (seen.add(m.id)) m.id,
     ];
     setState(() {
       _selectedModelIds
         ..clear()
-        ..addAll(live.take(6))
+        ..addAll(live)
         ..addAll(ModelRoster.forCategory(ModelCategory.image).take(1).map((m) => m.id));
     });
     await _reloadHistory(restoreLatest: true);
@@ -462,9 +462,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         }
       }
     }
-    if (!_userClosedSideBySide && _expandedModelIds.isEmpty && _tickerItems.isNotEmpty) {
-      _expandedModelIds.add(_tickerItems.first.modelDef.id);
-    }
+    // Default Home view stays in full side-by-side column hierarchy unless user explicitly opens a model.
     final c = j.consensus;
     _isConsensusGenerating = !j.done;
     _consensusRatio = (c.status == 'done' || j.done) && c.score.isNotEmpty ? c.score : 'Consensus';
@@ -872,8 +870,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
       if (continuingSessionId == null) {
         _excludedGroupModelIds.clear();
         _mutedRibbonModelIds.clear();
-      }
-      if (_expandedModelIds.isEmpty || !models.contains(_expandedModelIds.first)) {
+        _expandedModelIds.clear();
+      } else if (_expandedModelIds.isNotEmpty && !models.contains(_expandedModelIds.first)) {
         _expandedModelIds
           ..clear()
           ..add(models.first);
@@ -1229,7 +1227,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     if (isMobile) {
       return Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: _activeDrawer == null ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+        crossAxisAlignment: _activeDrawer == null ? CrossAxisAlignment.center : CrossAxisAlignment.end,
         children: [
           rail,
           if (drawer != null) ...[
@@ -1313,12 +1311,14 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         const {'apps', 'settings', 'history', 'upgrade', 'skills', 'consensus'}.contains(_activeDrawer);
     final screenW = MediaQuery.sizeOf(context).width;
     final screenH = MediaQuery.sizeOf(context).height;
-    // Fixed non-jumping spatial bounds: keep generous margins on all sides so Plane 0 wallpaper breathes
-    // and top-left SideNavRail never touches the Home card.
-    final availW = screenW - (isMobile ? 42.0 : (railVisible ? 164.0 : 56.0));
-    final homeW = availW.clamp(300.0, isMobile ? 356.0 : 600.0);
-    final leftColW = (homeW * 0.44).clamp(136.0, 236.0);
-    final homeMaxH = (screenH * (media && _mediaExpanded ? 0.42 : 0.42)).clamp(260.0, 358.0);
+    // Fixed compact spatial bounds: narrow idle pill + balanced active columns so wallpaper breathes.
+    final bool isIdleHome = _tickerItems.isEmpty && !sideBySide && !media && !_choosing;
+    final availW = screenW - (isMobile ? 36.0 : (railVisible ? 164.0 : 56.0));
+    final homeW = isIdleHome
+        ? (isMobile ? 274.0.clamp(246.0, availW) : 420.0)
+        : (isMobile ? (sideBySide ? 328.0 : 312.0).clamp(276.0, availW) : 560.0);
+    final leftColW = (homeW * 0.48).clamp(146.0, 240.0);
+    final homeMaxH = (screenH * (media && _mediaExpanded ? 0.42 : 0.46)).clamp(270.0, 386.0);
     final currentJob = _currentJobId == null ? null : _jobsById[_currentJobId];
     final ribbonModels = [
       for (final item in activePills)
@@ -1986,13 +1986,16 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             if (railVisible && _activeDrawer != 'market')
               Positioned(
                 left: 10,
-                top: MediaQuery.paddingOf(context).top + 22,
-                child: RepaintBoundary(
-                  child: IgnorePointer(
-                    ignoring: modalOverlayOpen,
-                    child: ExcludeSemantics(
-                      excluding: modalOverlayOpen,
-                      child: _buildSideNav(isMobile: true),
+                top: 0,
+                bottom: 78,
+                child: Center(
+                  child: RepaintBoundary(
+                    child: IgnorePointer(
+                      ignoring: modalOverlayOpen,
+                      child: ExcludeSemantics(
+                        excluding: modalOverlayOpen,
+                        child: _buildSideNav(isMobile: true),
+                      ),
                     ),
                   ),
                 ),
@@ -2052,8 +2055,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         _toggleComposer();
                       }
                     },
-                    onApps: () => _openDrawer('apps'),
-                    onSettings: () => _openDrawer('settings'),
+                    onApps: () => setState(() => _activeDrawer == 'apps' ? _activeDrawer = null : _openDrawer('apps')),
+                    onSettings: () => setState(() => _activeDrawer == 'settings' ? _activeDrawer = null : _openDrawer('settings')),
                     activeDrawer: _activeDrawer,
                   ),
                 ),

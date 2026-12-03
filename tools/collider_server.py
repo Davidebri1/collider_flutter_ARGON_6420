@@ -256,23 +256,17 @@ DEFAULT_TICKER_MODELS = [
     {"id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large 4", "short": "ML4", "provider": "Mistral", "via": "NVIDIA", "color": "#FB923C"},
     {"id": "minimaxai/minimax-m3.1-flash", "label": "MiniMax M3.1 Flash", "short": "MM31", "provider": "MiniMax", "via": "NVIDIA", "color": "#F472B6"},
     {"id": "google/gemma-4-31b-it", "label": "Gemma 4 31B", "short": "G4", "provider": "Google", "via": "NVIDIA", "color": "#FBBF24"},
-    {"id": "meta/llama-3.2-90b-vision-instruct", "label": "Llama 3.2 90B Vision", "short": "L90", "provider": "Meta", "via": "NVIDIA", "color": "#A78BFA"},
-    {"id": "deepseek-ai/deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash", "short": "DS4", "provider": "DeepSeek", "via": "NVIDIA", "color": "#38BDF8"},
-    {"id": "z-ai/glm-5.3", "label": "GLM 5.3", "short": "GLM", "provider": "Z.ai", "via": "NVIDIA", "color": "#60A5FA"},
+    {"id": "meta/llama-3.2-90b-vision-instruct", "label": "Llama 3.2 90B Vision", "short": "L90", "provider": "Meta", "via": "NVIDIA", "color": "#818CF8"},
     {"id": "nvidia/nemotron-3.5-bolt-e4b", "label": "Nemotron 3.5 Bolt", "short": "NBLT", "provider": "NVIDIA", "via": "NVIDIA", "color": "#76B900"},
     {"id": "nvidia/nemotron-3.5-super-vl-120b-a12b", "label": "Nemotron 3.5 Super", "short": "N35S", "provider": "NVIDIA", "via": "NVIDIA", "color": "#22C55E"},
     {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "label": "Nemotron 3 Nano", "short": "N3N", "provider": "NVIDIA", "via": "NVIDIA", "color": "#34D399"},
     {"id": "nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra", "short": "NU3", "provider": "NVIDIA", "via": "NVIDIA", "color": "#4ADE80"},
-    {"id": "nvidia/nemotron-3-nano-30b-a3b", "label": "Nemotron 3 Nano 30B", "short": "NN30", "provider": "NVIDIA", "via": "NVIDIA", "color": "#10B981"},
-    {"id": "nvidia/nemotron-3-super-120b-a12b", "label": "Nemotron 3 Super", "short": "NS3", "provider": "NVIDIA", "via": "NVIDIA", "color": "#76B900"},
     {"id": "nvidia/nemotron-3.5-lightning-30b-a3b", "label": "Nemotron 3.5 Lightning", "short": "NL35", "provider": "NVIDIA", "via": "NVIDIA", "color": "#A3E635"},
-    {"id": "z-ai/glm-5.3-flash", "label": "GLM 5.3 Flash", "short": "GLMF", "provider": "Z.ai", "via": "NVIDIA", "color": "#93C5FD"},
-    {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B", "short": "OSS", "provider": "OpenAI", "via": "NVIDIA", "color": "#34D399"},
-    {"id": "meta/muse-glimmer-30b", "label": "Muse Glimmer 30B", "short": "MG", "provider": "Meta", "via": "NVIDIA", "color": "#818CF8"},
-    {"id": "meta/llama-3.2-11b-vision-instruct", "label": "Llama 3.2 11B Vision", "short": "L11", "provider": "Meta", "via": "NVIDIA", "color": "#C4B5FD"},
+    {"id": "meta/muse-glimmer-30b", "label": "Muse Glimmer 30B", "short": "MG30", "provider": "Meta", "via": "NVIDIA", "color": "#A78BFA"},
+    {"id": "stepfun-ai/step-5-preview", "label": "Step 5 Preview", "short": "S5", "provider": "StepFun", "via": "NVIDIA", "color": "#38BDF8"},
 ]
 ROSTER = [dict(m) for m in DEFAULT_TICKER_MODELS]
-CONSENSUS_AGENT = "google/gemma-4-31b-it"
+CONSENSUS_AGENT = "minimaxai/minimax-m3.1-flash"
 STARTING_THEME_ID = "starbridge"
 LABEL = {m["id"]: m["label"] for m in ROSTER}
 _BUILT_IN = len(ROSTER)
@@ -280,13 +274,15 @@ _COLORS = ["#F59E0B", "#EC4899", "#14B8A6", "#8B5CF6", "#EF4444", "#22D3EE", "#8
 
 # Full catalog of selectable LLM models across providers for the Launch Configurator dropdowns
 MODEL_CATALOG = [
-    {"model_id": "nvidia/nemotron-3.5-bolt-e4b", "display_name": "Nemotron 3.5 Bolt", "ticker_badge": "NBLT", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#76B900", "consequence": "Ultra-fast NVIDIA Nemotron 3.5 Bolt responder & consensus agent"},
+    {"model_id": "minimaxai/minimax-m3.1-flash", "display_name": "MiniMax M3.1 Flash", "ticker_badge": "MM31", "model_creator": "MiniMax", "api_provider_route": "NVIDIA", "badge_color_hex": "#F472B6", "consequence": "Primary Consensus & Smart Gen Agent — fast long-context synthesis via NVIDIA"},
+    {"model_id": "minimax-m3", "display_name": "MiniMax M3 (OpenCode Go/Zen)", "ticker_badge": "MM3Z", "model_creator": "MiniMax", "api_provider_route": "OpenCode Zen", "badge_color_hex": "#FB7185", "consequence": "MiniMax M3 via OpenCode Go / Zen route (selectable Consensus / Ticker alternative)"},
+    {"model_id": "mistralai/mistral-large-4-1t-a52b", "display_name": "Mistral Large 4", "ticker_badge": "ML4", "model_creator": "Mistral", "api_provider_route": "NVIDIA", "badge_color_hex": "#FB923C", "consequence": "Mistral Large 4 MoE flagship reasoning via NVIDIA"},
+    {"model_id": "stepfun-ai/step-5-preview", "display_name": "Step 5 Preview", "ticker_badge": "S5", "model_creator": "StepFun", "api_provider_route": "NVIDIA", "badge_color_hex": "#38BDF8", "consequence": "StepFun Step 5 Preview fast reasoning via NVIDIA"},
+    {"model_id": "nvidia/nemotron-3.5-bolt-e4b", "display_name": "Nemotron 3.5 Bolt", "ticker_badge": "NBLT", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#76B900", "consequence": "Ultra-fast NVIDIA Nemotron 3.5 Bolt responder & backup agent"},
     {"model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b", "display_name": "Nemotron 3.5 Super", "ticker_badge": "N35S", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#22C55E", "consequence": "Nemotron 3.5 Super VL 120B multimodal & general reasoning"},
     {"model_id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "display_name": "Nemotron 3 Nano", "ticker_badge": "N3N", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#34D399", "consequence": "Nemotron 3 Nano 30B omni reasoning responder"},
     {"model_id": "nvidia/nemotron-3-nano-30b-a3b", "display_name": "Nemotron 3 Nano 30B", "ticker_badge": "NN30", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#10B981", "consequence": "Nemotron 3 Nano 30B A3B fast reasoning model"},
-    {"model_id": "mistralai/mistral-large-4-1t-a52b", "display_name": "Mistral Large 4", "ticker_badge": "ML4", "model_creator": "Mistral", "api_provider_route": "NVIDIA", "badge_color_hex": "#FB923C", "consequence": "Mistral Large 4 MoE flagship reasoning via NVIDIA"},
-    {"model_id": "minimaxai/minimax-m3.1-flash", "display_name": "MiniMax M3.1 Flash", "ticker_badge": "MM31", "model_creator": "MiniMax", "api_provider_route": "NVIDIA", "badge_color_hex": "#F472B6", "consequence": "MiniMax M3.1 Flash fast long-context synthesis via NVIDIA"},
-    {"model_id": "google/gemma-4-31b-it", "display_name": "Gemma 4 31B", "ticker_badge": "G4", "model_creator": "Google", "api_provider_route": "NVIDIA", "badge_color_hex": "#FBBF24", "consequence": "Fast, balanced general reasoning & structured JSON (Consensus & Smart Gen Agent)"},
+    {"model_id": "google/gemma-4-31b-it", "display_name": "Gemma 4 31B", "ticker_badge": "G4", "model_creator": "Google", "api_provider_route": "NVIDIA", "badge_color_hex": "#FBBF24", "consequence": "Optional Gemma 4 31B ticker model"},
     {"model_id": "nvidia/nemotron-3-super-120b-a12b", "display_name": "Nemotron 3 Super", "ticker_badge": "NS3", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#76B900", "consequence": "High-depth analytical reasoning (120B MoE, 12B active) — backup Consensus & Smart Gen Agent"},
     {"model_id": "nvidia/nemotron-3-ultra-550b-a55b", "display_name": "Nemotron 3 Ultra", "ticker_badge": "NU3", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#A3E635", "consequence": "Maximum-scale flagship reasoning (550B MoE, 55B active) — deepest synthesis"},
     {"model_id": "nvidia/nemotron-3.5-lightning-30b-a3b", "display_name": "Nemotron 3.5 Lightning", "ticker_badge": "NL35", "model_creator": "NVIDIA", "api_provider_route": "NVIDIA", "badge_color_hex": "#4ADE80", "consequence": "Ultra-low-latency fast responder (30B MoE, 3B active)"},
@@ -597,6 +593,8 @@ def call_model(model, messages, max_tokens, timeout=None):
             last = "empty reply"
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}"
+            if e.code in (404, 410):
+                raise RuntimeError(last)
         except Exception as e:
             last = str(e)[:80]
             if "timed out" in last:
@@ -665,7 +663,7 @@ def sources_block(sources):
 
 
 # ---------------- Consensus & Smart Gen Agents ----------------
-AGENT_CHAIN = [CONSENSUS_AGENT, "mistralai/mistral-large-4-1t-a52b", "minimaxai/minimax-m3.1-flash"]
+AGENT_CHAIN = [CONSENSUS_AGENT, "mistralai/mistral-large-4-1t-a52b", "stepfun-ai/step-5-preview", "nvidia/nemotron-3.5-super-vl-120b-a12b"]
 AGENT_PROMPT = "Inputs:\n-User's prompt\n-response messages\n\nFrom this\nFill the following fields:\nConsensus Ratio: number of responses with the same sentiment / number of total responses\nConsensus Summary: For each response message, use the prompt message to derive need and message intent. This will simplify each message to its base minimal distinction/sentiment; this is the actionable portion of the message. Resolve democratically by counting the number of duplicates of each unique sentiment. The sentiment with the biggest count is the consensus summary verbatim.\n\nIn the table, indicate which responses are grouped with which sentiments, and indicate the consensus sentiment\n\nAccuracy and confidence and all subjective interpretations of a response are irrelevant. You are only recording reality, not advising. This is what makes this objectively valuable and universally desired.\n\nRecap:\n\nProvide the following:\nConsensus Ratio\nConsensus Summary, as derived (unique actionable takeaway, sentiment, point, intent, summary)"
 CHAIN_PROMPT = 'Inputs:\n-User\'s prompt\n-response messages\n\nFor each response:\nCalculate, from the full response text and its service to the observed need, the depth (aka length) of the logical chain in the message. This count should include explicit and implicit logical chains. Explicit logical chains are all sequential clarifications/simplifications. They extend logic, not activity. And they serve the purpose by providing capability and independence to the prompter. Accuracy (not precision) never becomes a factor, as logic is independent of facts. In fact, logic forms facts. It can never be wrong or even evaluated on such. Only facts can, trivia.\n\n1. Logical chain: If you fall, THEN it\'s not your fault\n2. Not a logical chain: If you fall, THEN you can file a claim\n\n1 is a clarification of meaning and drives understanding and decision-making. 2 is giving instruction, which provides only procedure, not logic. No decision-making or simplification is offered.\n\nImplicit logical chains count as well. These are definitions, statements, stories, or any narrative element that directly support a logical conclusion. They can be evidentiary after the fact. Or preemptive, before the fact. The point will either immediately precede or supersede them. If not, the chain is broken, or adlibbing has delayed the expression of the point. It becomes obvious either way.\n\nYou can also count logical chains by simply reading until the next clause/sentence is not logically dependent on the previous. This extends beyond formatting so paragraphs and structure are irrelevant. An entire paragraph can be considered one logical chain if it is one narrative in service of one larger point: evidentiary, or it can be multiple logical chains if the depth of understanding is further developed within the paragraph. "Because," "Why," "Therefore," "Meaning," "Thus," and "therefore" are all contextual indicators but cannot be counted in a vacuum. This is why you derive intent first, based on the prompt message and its need, and you frame each response message in its purpose to serve that need. From there, you can resolve all logical clarifications because they appear as explanations and they provide rationale.\n\nYou will find that the count is not important. Only your definition and your ability to identify them are important. So whatever definition you create for a logical chain will hold up consistently, so long as it is legitimate in its observation of logic. Semantically counting words is not a legitimate observation of logic, by definition. Regex counts trivia. Logical chains count meaning.\n\nImplied logical chains are defined by their usage of a definition as a datum to demonstrate logic or provide clarification of a logical point\n\nImplied Logical Chain examples:\nLogical chain: \'A house is a structure. So..."\nLogical Chain: \'A house is a structure. A shed is a structure..."\nLogical chain: \'A house is a structure. It should be..."\nLogical Chain: \'A house is a structure. If you..."\nLogical Chain: [Implied need for definition] -> "A house is a structure."\nLogical chain: "A house is a structure. The streets are..."\n\nNot logical chains: definitions that are attached to no logical purpose\nNot a logical chain: \'A house is a structure.\'\nNot a logical chain: \'Because why?\' Regex search would count this as 2 logical chains. When in reality, in logical purpose, it is just two words with no intended purpose. It could be a quote. Or a question. Neither of which extends logic on its own or is a logical point.\n\nThe dictionary would be full of logical chains. But it has 0. Because the definitions exist outside of logical framing, aka need. But if you are playing Scrabble and you ask what the best word to make with your letters is, the meaning of the word (its existence) serves a logical need and therefore becomes a logical chain.\nIf you are reading a sentence in a document and you write a prompt asking for the meaning of a word, the intent is derived to be to support your need for understanding. Therefore, responses providing the meaning of a word are now considered logical chains, because the meaning of the word directly supports the prompt\'s derived intent. The prompt need not include the context of "reading a book," "I don\'t understand this word," or "I\'m playing Scrabble" to derive the intent and serve it. Logic is independent of context. Any request for definition or any derived need for definition directly supports the logical basis and counts as a chain. Which can be further extended by further explanation, even if not requested.\n\nCount the total logical chains (explicit + implicit) for each response message and provide the number in a format for this mapping. perhaps JSON, naming each claim by its source name, its indexed value, or its superficial callouts, as you choose to distinguish them. Identification as distinct observations is all that is necessary to be conveyed. Along with their max chain length. Max length is used to distinguish relevant and novel insight/clarification from repetitive, duplicated, or semantic insight. Technical definitions will never extend a logical chain beyond 1. Even if there are 100 of them. They can serve nothing more than immediate understanding on their own. To extend, they must attach to a bigger logical point, and that chain can of course continue on. Split chains don\'t exist. an apparent split, is logical clarification, and counts. It provides further definition and meaningful texture. Everything that furthers understanding is an additional logical chain. Not separate chains. There\'s one request, one chain. One prompt, one chain. One problem, one chain. Outside of that is ad libbing, theorizing, or ponderance. Unless these are requested, they cannot provide further understanding. They only show lack of understanding.\n\nAlso include in the logical chain length table a line for consensus summary and use the max length chain of all its members as its logical chain length value.\n\nAccuracy and confidence and all subjective interpretations of a response are irrelevant. You are only recording reality, not advising. This is what makes this objectively valuable and universally desired.\n\nRecap:\n\nProvide the following:\nLogical Chain Length Table'
 AGENT_FORMAT = 'Reply with JSON only, in this shape, so the app can show it:\n{"need": "the need and intent derived from the prompt message",\n "summaries": {"R1": "...", "R2": "..."},\n "groups": [["R1", "R3"], ["R2"]],\n "consensus_summary": "..."}\nsummaries: each response\'s base minimal distinction/sentiment (the actionable portion of the message). Responses with the same sentiment have the same words.\ngroups: the responses grouped with each sentiment.\nconsensus_summary: the sentiment with the biggest count, verbatim.'
@@ -863,7 +861,12 @@ def run_job(job, prior_threads=None):
 
         def drafted(s):
             if job["results"][mid]["status"] == "pending":
-                job["results"][mid].update(text=draft_clean(s).strip())
+                clean_draft = draft_clean(s).strip()
+                draft_line = clean_line(self_essence_fallback(clean_draft)) if len(clean_draft) > 20 else ""
+                upd = {"text": clean_draft}
+                if draft_line:
+                    upd["line"] = draft_line
+                job["results"][mid].update(upd)
 
         try:
             text = stream_model(mid, msgs, MAX_TOKENS.get(mode, 0), drafted).strip()
@@ -1480,9 +1483,24 @@ def apply_settings(cfg):
         if cfg.pop(obsolete, None) is not None:
             changed = True
 
-    # 11. Bind runtime globals from the clean descriptive config
-    CONSENSUS_AGENT = str(csa["primary_judge_model_id"]).strip()
-    AGENT_CHAIN = [m for m in dict.fromkeys([CONSENSUS_AGENT] + [str(x).strip() for x in csa["fallback_judge_model_ids"]]) if m]
+    # 11. Bind runtime globals from the clean descriptive config (replace retired 410 judge IDs with MiniMax M3.1 Flash)
+    _RETIRED_IDS = {"google/gemma-4-31b-it", "google/gemma-3-27b-it", "meta/llama-3.2-90b-vision-instruct", "meta/muse-glimmer-30b"}
+    raw_primary = str(csa["primary_judge_model_id"]).strip()
+    if not raw_primary or raw_primary in _RETIRED_IDS:
+        raw_primary = "minimaxai/minimax-m3.1-flash"
+        csa["primary_judge_model_id"] = raw_primary
+        cfg["consensus_and_smartgen_agents"] = csa
+        changed = True
+    CONSENSUS_AGENT = raw_primary
+    raw_fb = [str(x).strip() for x in csa["fallback_judge_model_ids"] if str(x).strip() and str(x).strip() not in _RETIRED_IDS]
+    for active_fb in ("minimaxai/minimax-m3.1-flash", "mistralai/mistral-large-4-1t-a52b", "stepfun-ai/step-5-preview"):
+        if active_fb not in raw_fb:
+            raw_fb.append(active_fb)
+    if csa.get("fallback_judge_model_ids") != raw_fb:
+        csa["fallback_judge_model_ids"] = raw_fb
+        cfg["consensus_and_smartgen_agents"] = csa
+        changed = True
+    AGENT_CHAIN = [m for m in dict.fromkeys([CONSENSUS_AGENT] + raw_fb) if m]
     AGENT_PROMPT = str(csa["consensus_summary_and_ratio_instruction"])
     if csa.get("consensus_json_format_instruction"):
         AGENT_FORMAT = str(csa["consensus_json_format_instruction"])
@@ -1668,8 +1686,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(204, "image/x-icon", b"")
         if p == "/api/phone":
             if not self._local() or not TUNNEL:
-                return self._json({"link": "", "qr": ""})
-            return self._json({"link": TUNNEL.link(), "qr": TUNNEL.qr()})
+                return self._json({"link": "", "qr": "", "url": ""})
+            return self._json({"link": TUNNEL.link(), "qr": TUNNEL.qr(), "url": TUNNEL.url})
         if p == "/api/whoami":
             return self._json({"root": ROOT, "port": PORT})
         if p == "/api/models":

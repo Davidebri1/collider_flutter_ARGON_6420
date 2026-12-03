@@ -440,11 +440,42 @@ select.f:focus, input.f:focus, textarea.f:focus {
 
 @media (max-width: 720px) {
   body { flex-direction: column; overflow: auto; }
-  .sidebar { width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border); }
-  .nav-list { flex-direction: row; overflow-x: auto; }
-  .main { height: auto; padding: 16px; }
+  .sidebar { width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--border); padding: 12px; }
+  .nav-list { flex-direction: row; flex-wrap: wrap; gap: 6px; overflow: visible; }
+  .nav-item { width: auto; flex: 0 0 auto; white-space: nowrap; gap: 6px; padding: 6px 10px; }
+  .main { height: auto; padding: 14px; }
+  .pane-header { flex-wrap: wrap; gap: 10px; }
+  .pane-header-actions { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .group-title { flex-wrap: wrap; gap: 8px; }
+  .group-actions { width: 100%; flex-wrap: wrap; }
+  .group-actions select.f { flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
   .pref-row { grid-template-columns: 1fr; gap: 6px; }
-  .item-main { flex-wrap: wrap; }
+  .ctrl-bar { flex-wrap: wrap; }
+  .inline-editor-row { flex-wrap: wrap; }
+  .item-row { padding: 12px; }
+  .item-main { flex-wrap: wrap; gap: 8px; }
+  .prov-provider-sel, .prov-key-sel, .prov-endpoint-inp {
+    flex: 1 1 100% !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+  .model-id-sel {
+    flex: 1 1 calc(100% - 36px) !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .model-name-inp {
+    flex: 1 1 160px !important;
+    max-width: none !important;
+  }
+  .model-badge-inp {
+    flex: 0 0 88px !important;
+    max-width: 88px !important;
+  }
+  .model-route-sel, .model-temp-sel {
+    flex: 1 1 130px !important;
+    max-width: none !important;
+  }
 }
 </style>
 </head>
@@ -500,7 +531,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
     <section class="pref-section" id="sec-keys">
       <div class="group-title">
         <span>API Providers &amp; Keys</span>
-        <div style="display:flex;gap:6px;align-items:center">
+        <div class="group-actions" style="display:flex;gap:6px;align-items:center">
           <select class="f" id="cat-select" style="width:220px;padding:3px 7px;font-size:11.5px"></select>
           <button type="button" class="btn btn-primary" id="cat-add-btn" style="padding:3px 8px;font-size:11.5px">+ Add Key</button>
           <button type="button" class="btn" id="add-blank-prov" style="padding:3px 8px;font-size:11.5px">+ Custom Row</button>
@@ -513,7 +544,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
     <section class="pref-section" id="sec-models">
       <div class="group-title">
         <span>Response Models &amp; Per-Model Instructions</span>
-        <div style="display:flex;gap:6px;align-items:center">
+        <div class="group-actions" style="display:flex;gap:6px;align-items:center">
           <select class="f" id="quick-add-model-sel" style="width:220px;padding:3px 7px;font-size:11.5px"></select>
           <button type="button" class="btn btn-primary" id="quick-add-model-btn" style="padding:3px 8px;font-size:11.5px">+ Add Model</button>
           <button type="button" class="btn" id="add-custom-model-btn" style="padding:3px 8px;font-size:11.5px">+ Custom ID</button>
@@ -600,8 +631,8 @@ const S = {
         custom_system_instruction: ''
       }))),
   consensus_and_smartgen_agents: Object.assign({
-    primary_judge_model_id: 'google/gemma-4-31b-it',
-    fallback_judge_model_ids: ['google/gemma-4-31b-it', 'mistralai/mistral-large-4-1t-a52b', 'minimaxai/minimax-m3.1-flash'],
+    primary_judge_model_id: 'minimaxai/minimax-m3.1-flash',
+    fallback_judge_model_ids: ['minimaxai/minimax-m3.1-flash', 'mistralai/mistral-large-4-1t-a52b', 'stepfun-ai/step-5-preview', 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
     consensus_summary_and_ratio_instruction: DEFAULT_AGENT_PROMPT,
     consensus_json_format_instruction: DEFAULT_AGENT_FORMAT,
     logical_chain_length_instruction: DEFAULT_CHAIN_PROMPT,
@@ -1210,7 +1241,7 @@ function drawProviders() {
 
     // Provider selector
     const pSel = document.createElement('select');
-    pSel.className = 'f';
+    pSel.className = 'f prov-provider-sel';
     pSel.style.maxWidth = '155px';
     let hasP = false;
     PROVIDER_PRESETS.forEach(p => {
@@ -1231,7 +1262,7 @@ function drawProviders() {
 
     // Key selector from catalog
     const kSel = document.createElement('select');
-    kSel.className = 'f';
+    kSel.className = 'f prov-key-sel';
     kSel.style.maxWidth = '240px';
     let keyMatched = false;
     KEY_CATALOG.forEach(k => {
@@ -1252,7 +1283,7 @@ function drawProviders() {
 
     // Endpoint input
     const epInp = document.createElement('input');
-    epInp.className = 'f';
+    epInp.className = 'f prov-endpoint-inp';
     epInp.value = r.api_endpoint_url || '';
     epInp.placeholder = 'Endpoint URL';
     epInp.title = 'API Endpoint URL';
@@ -1457,7 +1488,7 @@ function drawTickerModels() {
 
     // Model selector (clean name, capability in tooltip)
     const idSel = document.createElement('select');
-    idSel.className = 'f';
+    idSel.className = 'f model-id-sel';
     idSel.style.minWidth = '175px';
     let matched = false;
     modelOpts.forEach(mc => {
@@ -1479,7 +1510,7 @@ function drawTickerModels() {
 
     // Display Name
     const lblInp = document.createElement('input');
-    lblInp.className = 'f';
+    lblInp.className = 'f model-name-inp';
     lblInp.style.maxWidth = '145px';
     lblInp.value = m.display_name || '';
     lblInp.placeholder = 'Display Name';
@@ -1488,7 +1519,7 @@ function drawTickerModels() {
 
     // Badge
     const shInp = document.createElement('input');
-    shInp.className = 'f';
+    shInp.className = 'f model-badge-inp';
     shInp.style.maxWidth = '64px';
     shInp.value = m.ticker_badge || '';
     shInp.placeholder = 'Badge';
@@ -1497,7 +1528,7 @@ function drawTickerModels() {
 
     // Provider Route
     const viaSel = document.createElement('select');
-    viaSel.className = 'f';
+    viaSel.className = 'f model-route-sel';
     viaSel.style.maxWidth = '125px';
     viaSel.title = 'API Provider Route';
     const routeNames = [...new Set(['NVIDIA', 'OpenCode Zen', 'OpenRouter', 'xAI', 'OpenAI', 'Google Gemini', 'Kimi', 'MiniMax', 'Cohere', ...rows.map(r => r.provider_name)])];
@@ -1513,7 +1544,7 @@ function drawTickerModels() {
 
     // Temperature
     const tmpSel = document.createElement('select');
-    tmpSel.className = 'f';
+    tmpSel.className = 'f model-temp-sel';
     tmpSel.style.maxWidth = '95px';
     tmpSel.title = 'Sampling Temperature';
     [

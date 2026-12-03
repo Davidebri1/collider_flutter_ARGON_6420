@@ -143,6 +143,7 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
   SideNavTab _chatTab = SideNavTab.global;
   final TextEditingController _chatSearchCtrl = Drafts.text('sidenav.search');
   String _chatQuery = '';
+  String _globalSearchFilter = 'all';
 
   @override
   void dispose() {
@@ -170,13 +171,16 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final isMobile = size.width < 768;
-    final width = isMobile ? math.min(220.0, size.width - 104) : 260.0;
-    final maxHeight = math.min(440.0, size.height * 0.52);
+    final isGlobalSearch = widget.activeSurface == ActiveWorkSurface.chat && widget.chatSection == 'search';
+    final width = isMobile
+        ? (isGlobalSearch ? math.min(264.0, size.width - 92) : math.min(220.0, size.width - 104))
+        : (isGlobalSearch ? 296.0 : 260.0);
+    final maxHeight = math.min(isGlobalSearch ? 480.0 : 440.0, size.height * (isGlobalSearch ? 0.62 : 0.52));
 
-    // History / Search is headed by its tabs or contextual title
-    final history = widget.activeSurface == ActiveWorkSurface.chat && widget.chatSection != 'models';
+    // History / Global Search / Models header title
+    final history = widget.activeSurface == ActiveWorkSurface.chat && widget.chatSection == 'history';
     final title = switch (widget.activeSurface) {
-      ActiveWorkSurface.chat => widget.chatSection == 'search' ? 'Search' : (history ? 'History' : 'Models'),
+      ActiveWorkSurface.chat => isGlobalSearch ? 'Global Search' : (history ? 'History' : 'Models'),
       ActiveWorkSurface.smartgen => 'Smart Gen Search',
       ActiveWorkSurface.market => 'Discover Search',
       ActiveWorkSurface.themes => 'Theme Studio',
@@ -185,7 +189,7 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
     };
 
     // Only as large as what it holds: the chat lists shrink to their rows.
-    final hug = widget.activeSurface == ActiveWorkSurface.chat;
+    final hug = widget.activeSurface == ActiveWorkSurface.chat && !isGlobalSearch;
     final body = AnimatedSwitcher(
       duration: VMotion.base,
       child: KeyedSubtree(key: ValueKey('${widget.activeSurface}-${widget.chatSection}-$_local'), child: _content()),
@@ -257,36 +261,251 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
 
   Widget _chat() {
     if (widget.chatSection == 'models') return _models();
-    final q = _chatQuery.toLowerCase().trim();
-    final liveMatches = q.isEmpty
-        ? const <TickerItem>[]
-        : widget.tickerItems
-            .where((t) =>
-                t.modelDef.label.toLowerCase().contains(q) ||
-                t.summary.toLowerCase().contains(q) ||
-                t.conversation.any((m) => m.text.toLowerCase().contains(q)))
-            .toList();
+    if (widget.chatSection == 'search') return _globalSearch();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        VSearchField(controller: _chatSearchCtrl, hint: 'Search threads & answers…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
+        VSearchField(controller: _chatSearchCtrl, hint: 'Filter conversations…', height: 32, onChanged: (v) => setState(() => _chatQuery = v)),
         const SizedBox(height: 4),
-        if (liveMatches.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Text('Active Threads', style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w600)),
-          ),
-          for (final t in liveMatches.take(4))
-            VSidebarItem(
-              icon: Icons.bolt_rounded,
-              label: '${t.modelDef.label}: ${t.summary}',
-              selected: widget.expandedModelId == t.modelDef.id,
-              onTap: () => widget.onSelectTickerModel?.call(t.modelDef.id),
-            ),
-          const Divider(height: 6, color: VColors.borderLight),
-        ],
         Flexible(child: _history()),
+      ],
+    );
+  }
+
+  Widget _globalSearch() {
+    final q = _chatQuery.toLowerCase().trim();
+    const filters = [
+      ('all', 'All'),
+      ('chats', 'Chats'),
+      ('smartgen', 'Smart Gen'),
+      ('files', 'Files'),
+      ('apps', 'Apps'),
+    ];
+    final wantAll = _globalSearchFilter == 'all';
+    final wantChats = wantAll || _globalSearchFilter == 'chats';
+    final wantSmartGen = wantAll || _globalSearchFilter == 'smartgen';
+    final wantFiles = wantAll || _globalSearchFilter == 'files';
+    final wantApps = wantAll || _globalSearchFilter == 'apps';
+
+    final liveThreads = !wantChats
+        ? const <TickerItem>[]
+        : widget.tickerItems.where((t) {
+            if (q.isEmpty) return true;
+            return t.modelDef.label.toLowerCase().contains(q) ||
+                t.summary.toLowerCase().contains(q) ||
+                t.conversation.any((m) => m.text.toLowerCase().contains(q));
+          }).toList();
+
+    final seenIds = <String>{};
+    final matchedSessions = <ConversationHistorySession>[];
+    if (wantChats) {
+      for (final s in [
+        ...widget.globalHistory,
+        for (final list in widget.localHistory.values) ...list,
+      ]) {
+        if (!seenIds.add(s.id)) continue;
+        if (q.isEmpty ||
+            s.title.toLowerCase().contains(q) ||
+            s.summary.toLowerCase().contains(q) ||
+            s.messages.any((m) => m.text.toLowerCase().contains(q))) {
+          matchedSessions.add(s);
+        }
+      }
+    }
+
+    final matchedCards = !wantSmartGen
+        ? const <SmartCard>[]
+        : widget.smartGenCards.where((c) {
+            if (q.isEmpty) return true;
+            return c.title.toLowerCase().contains(q) ||
+                c.status.toLowerCase().contains(q) ||
+                c.assignee.toLowerCase().contains(q) ||
+                c.tags.any((tag) => tag.toLowerCase().contains(q)) ||
+                c.values.values.any((v) => v.toString().toLowerCase().contains(q));
+          }).toList();
+
+    final matchedFiles = !wantFiles
+        ? const <ColliderFile>[]
+        : widget.filesList.where((f) {
+            if (q.isEmpty) return true;
+            return f.name.toLowerCase().contains(q) ||
+                f.kind.toLowerCase().contains(q) ||
+                f.source.toLowerCase().contains(q) ||
+                f.model.toLowerCase().contains(q);
+          }).toList();
+
+    const appEntries = [
+      ('Smart Gen Workspace', Icons.auto_awesome_mosaic_rounded, ActiveWorkSurface.smartgen),
+      ('Files & Library', Icons.folder_rounded, ActiveWorkSurface.files),
+      ('Theme Gallery', Icons.palette_rounded, ActiveWorkSurface.themes),
+      ('App Discover', Icons.apps_rounded, ActiveWorkSurface.market),
+      ('Web Browser', Icons.public_rounded, ActiveWorkSurface.browser),
+    ];
+    final matchedApps = !wantApps
+        ? const <(String, IconData, ActiveWorkSurface)>[]
+        : appEntries.where((a) => q.isEmpty || a.$1.toLowerCase().contains(q)).toList();
+
+    final matchedThemes = !wantApps
+        ? const <WallpaperTheme>[]
+        : widget.themesList.where((t) {
+            if (q.isEmpty) return false;
+            return t.name.toLowerCase().contains(q) ||
+                t.creator.toLowerCase().contains(q) ||
+                t.collection.toLowerCase().contains(q);
+          }).toList();
+
+    Widget sectionHdr(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 3),
+          child: Text(
+            text.toUpperCase(),
+            style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w700),
+          ),
+        );
+
+    final hasResults = liveThreads.isNotEmpty ||
+        matchedSessions.isNotEmpty ||
+        matchedCards.isNotEmpty ||
+        matchedFiles.isNotEmpty ||
+        matchedApps.isNotEmpty ||
+        matchedThemes.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VSearchField(
+          controller: _chatSearchCtrl,
+          hint: 'Search chats, cards, files, apps…',
+          height: 32,
+          onChanged: (v) => setState(() => _chatQuery = v),
+        ),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              for (final f in filters) ...[
+                VPress(
+                  onTap: () => setState(() => _globalSearchFilter = f.$1),
+                  child: AnimatedContainer(
+                    duration: VMotion.fast,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _globalSearchFilter == f.$1 ? const Color(0x30FFFFFF) : const Color(0x12FFFFFF),
+                      borderRadius: BorderRadius.circular(VRadius.full),
+                      border: Border.all(
+                        color: _globalSearchFilter == f.$1 ? const Color(0x55FFFFFF) : const Color(0x18FFFFFF),
+                        width: 0.75,
+                      ),
+                    ),
+                    child: Text(
+                      f.$2,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: VType.metaCaption(
+                        weight: FontWeight.w600,
+                        color: _globalSearchFilter == f.$1 ? VColors.textPrimary : VColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 5),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: !hasResults
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+                  child: Text(
+                    q.isEmpty ? 'Type to stream results across Collider' : 'No matching $_globalSearchFilter results',
+                    style: VType.caption(color: VColors.textTertiary),
+                  ),
+                )
+              : EdgeFade(
+                  fadeHeight: 10,
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    children: [
+                      if (liveThreads.isNotEmpty) ...[
+                        sectionHdr('Active Threads (${liveThreads.length})'),
+                        for (final t in liveThreads.take(6))
+                          VSidebarItem(
+                            icon: Icons.bolt_rounded,
+                            label: '${t.modelDef.label}: ${t.summary}',
+                            selected: widget.expandedModelId == t.modelDef.id,
+                            onTap: () => widget.onSelectTickerModel?.call(t.modelDef.id),
+                          ),
+                      ],
+                      if (matchedSessions.isNotEmpty) ...[
+                        sectionHdr('Chats (${matchedSessions.length})'),
+                        for (final s in matchedSessions.take(6))
+                          VSidebarItem(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            label: s.title.isEmpty ? s.summary : s.title,
+                            selected: false,
+                            onTap: () => widget.onSelectSession(s),
+                          ),
+                      ],
+                      if (matchedCards.isNotEmpty) ...[
+                        sectionHdr('Smart Gen (${matchedCards.length})'),
+                        for (final c in matchedCards.take(6))
+                          VSidebarItem(
+                            icon: Icons.style_rounded,
+                            label: c.title.isEmpty ? 'Untitled Card' : c.title,
+                            selected: false,
+                            onTap: () {
+                              widget.onRequestSwitchSurface?.call(ActiveWorkSurface.smartgen);
+                              widget.onSelectSmartGenCardId?.call(c.id);
+                            },
+                          ),
+                      ],
+                      if (matchedFiles.isNotEmpty) ...[
+                        sectionHdr('Files (${matchedFiles.length})'),
+                        for (final f in matchedFiles.take(6))
+                          VSidebarItem(
+                            icon: f.kind == 'image'
+                                ? Icons.image_outlined
+                                : (f.kind == 'audio' ? Icons.music_note_rounded : Icons.description_outlined),
+                            label: f.name,
+                            selected: false,
+                            onTap: () {
+                              widget.onRequestSwitchSurface?.call(ActiveWorkSurface.files);
+                              widget.onSelectFile?.call(f);
+                            },
+                          ),
+                      ],
+                      if (matchedApps.isNotEmpty) ...[
+                        sectionHdr('Apps & Surfaces'),
+                        for (final a in matchedApps)
+                          VSidebarItem(
+                            icon: a.$2,
+                            label: a.$1,
+                            selected: false,
+                            onTap: () => widget.onRequestSwitchSurface?.call(a.$3),
+                          ),
+                      ],
+                      if (matchedThemes.isNotEmpty) ...[
+                        sectionHdr('Themes (${matchedThemes.length})'),
+                        for (final t in matchedThemes.take(5))
+                          VSidebarItem(
+                            icon: Icons.wallpaper_rounded,
+                            label: t.name,
+                            selected: widget.currentTheme?.id == t.id,
+                            onTap: () {
+                              widget.onSelectTheme?.call(t);
+                              widget.onRequestSwitchSurface?.call(ActiveWorkSurface.themes);
+                            },
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+        ),
       ],
     );
   }

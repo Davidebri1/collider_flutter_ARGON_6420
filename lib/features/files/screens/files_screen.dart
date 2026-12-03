@@ -330,8 +330,10 @@ class _FilesScreenState extends State<FilesScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _integratedSidebar(compact),
-          Container(width: 0.6, color: const Color(0x1EFFFFFF)),
+          if (!compact) ...[
+            _integratedSidebar(),
+            Container(width: 0.6, color: const Color(0x1EFFFFFF)),
+          ],
           Expanded(
             child: Column(
               children: [
@@ -357,34 +359,33 @@ class _FilesScreenState extends State<FilesScreen> {
     );
   }
 
-  Widget _integratedSidebar(bool compact) {
-    final w = compact ? 104.0 : 168.0;
+  Widget _integratedSidebar() {
+    const w = 188.0;
     Widget itemRow(_Source s, {int? count, required bool selected, required VoidCallback onTap}) {
       return VPress(
         onTap: onTap,
         child: Container(
-          height: 30,
-          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          height: 34,
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: selected ? const Color(0x22FFFFFF) : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Row(
             children: [
-              Icon(s.icon, size: 13.5, color: selected ? Colors.white : VColors.textSecondary),
-              const SizedBox(width: 7),
+              Icon(s.icon, size: 15, color: selected ? Colors.white : VColors.textSecondary),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   s.label,
                   maxLines: 1,
                   softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: _N.text(10.8, selected ? FontWeight.w600 : FontWeight.w500, selected ? Colors.white : _N.label),
+                  style: _N.text(12.5, selected ? FontWeight.w600 : FontWeight.w500, selected ? Colors.white : _N.label),
                 ),
               ),
               if (count != null && count > 0)
-                Text('$count', style: _N.text(9.8, FontWeight.w500, _N.hint)),
+                Text('$count', style: _N.text(11.0, FontWeight.w500, _N.hint)),
             ],
           ),
         ),
@@ -394,16 +395,16 @@ class _FilesScreenState extends State<FilesScreen> {
     return Container(
       width: w,
       color: const Color(0x28000000),
-      padding: const EdgeInsets.only(top: 12, bottom: 10),
+      padding: const EdgeInsets.only(top: 14, bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
-                Expanded(child: Text('Files', style: _N.text(14, FontWeight.w700, _N.title))),
-                if (!compact) Text('${[for (final s in _sources) ...?_files[s.key]].length}', style: _N.text(10.5, FontWeight.w500, _N.hint)),
+                Expanded(child: Text('Files', style: _N.text(16, FontWeight.w700, _N.title))),
+                Text('${[for (final s in _sources) ...?_files[s.key]].length}', style: _N.text(11.5, FontWeight.w500, _N.hint)),
               ],
             ),
           ),
@@ -422,8 +423,8 @@ class _FilesScreenState extends State<FilesScreen> {
             ),
           const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Text('Kinds', style: _N.text(10, FontWeight.w600, _N.hint)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Text('Kinds', style: _N.text(11, FontWeight.w600, _N.hint)),
           ),
           Expanded(
             child: SingleChildScrollView(
@@ -449,14 +450,67 @@ class _FilesScreenState extends State<FilesScreen> {
     );
   }
 
+  Widget _mobileNavStrip() {
+    Widget pill(String label, bool on, VoidCallback onTap) {
+      return VPress(
+        onTap: onTap,
+        child: Container(
+          height: 28,
+          margin: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 11),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? const Color(0x36FFFFFF) : const Color(0x16FFFFFF),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: on ? const Color(0x52FFFFFF) : const Color(0x1EFFFFFF),
+              width: 0.7,
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            style: _N.text(12.0, on ? FontWeight.w600 : FontWeight.w500, on ? Colors.white : _N.label),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 30,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        child: Row(
+          children: [
+            pill('All', _view.source == 'home' && _view.kind == null, () => _go(const _View('home'))),
+            for (final s in _sources)
+              pill(s.label, _view.source == s.key && _view.kind == null, () => _go(_View(s.key))),
+            for (final k in _kinds)
+              pill(k.label, _view.kind == k.key, () {
+                final next = _View(_view.source, kind: _view.kind == k.key ? null : k.key, model: _view.model);
+                if (!next.same(_view)) _go(next);
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _titleBar(bool compact) {
-    final title = _view.file?.name ?? _sourceOf(_view.source == 'home' && _view.kind != null ? _view.kind! : _view.source).label;
+    final title = _view.file?.name ??
+        (_view.source == 'home' && _view.kind == null
+            ? 'Files'
+            : _sourceOf(_view.source == 'home' && _view.kind != null ? _view.kind! : _view.source).label);
     final nav = Row(mainAxisSize: MainAxisSize.min, children: [
       _RoundButton(icon: Icons.chevron_left_rounded, enabled: _at > 0, tooltip: 'Back', onTap: () => setState(() => _at--)),
-      SizedBox(width: compact ? 4 : 6),
-      _RoundButton(icon: Icons.chevron_right_rounded, enabled: _at < _history.length - 1, tooltip: 'Forward', onTap: () => setState(() => _at++)),
+      if (!compact) ...[
+        const SizedBox(width: 6),
+        _RoundButton(icon: Icons.chevron_right_rounded, enabled: _at < _history.length - 1, tooltip: 'Forward', onTap: () => setState(() => _at++)),
+      ],
     ]);
-    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+    final controls = Row(mainAxisSize: MainAxisSize.min, children: [
       if (!_songsOnly) ...[
         _SquareButton(
           icon: _grid ? Icons.grid_view_rounded : Icons.view_list_rounded,
@@ -464,7 +518,7 @@ class _FilesScreenState extends State<FilesScreen> {
           tooltip: _grid ? 'Grid' : 'List',
           onTap: () => setState(() => _grid = !_grid),
         ),
-        SizedBox(width: compact ? 4 : 6),
+        const SizedBox(width: 6),
       ],
       _SquareButton(
         icon: Icons.swap_vert_rounded,
@@ -472,13 +526,14 @@ class _FilesScreenState extends State<FilesScreen> {
         tooltip: _byName ? 'By name' : 'Newest first',
         onTap: () => setState(() => _byName = !_byName),
       ),
-      SizedBox(width: compact ? 4 : 6),
+    ]);
+    final topActions = Row(mainAxisSize: MainAxisSize.min, children: [
       _SquareButton(
         icon: _uploading ? Icons.more_horiz_rounded : Icons.upload_rounded,
         tooltip: 'Upload',
         onTap: _uploading ? null : _upload,
       ),
-      SizedBox(width: compact ? 4 : 6),
+      const SizedBox(width: 6),
       _SquareButton(icon: Icons.close_rounded, tooltip: 'Close', onTap: widget.onClose),
     ]);
     final search = VSearchField(
@@ -486,20 +541,36 @@ class _FilesScreenState extends State<FilesScreen> {
       hint: 'Search files & music...',
       onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
     );
-    final name = Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(16, FontWeight.w600, _N.title));
+    final name = Text(
+      title,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      style: _N.text(17, FontWeight.w600, _N.title),
+    );
     return Container(
       color: _N.titleBar,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: EdgeInsets.fromLTRB(14, compact ? 10 : 12, 14, compact ? 8 : 10),
       child: compact
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [nav, const SizedBox(width: 8), Expanded(child: name), actions]),
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                if (_at > 0) ...[nav, const SizedBox(width: 8)],
+                Expanded(child: name),
+                topActions,
+              ]),
               const SizedBox(height: 8),
-              search,
+              _mobileNavStrip(),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: search),
+                const SizedBox(width: 8),
+                controls,
+              ]),
             ])
           : Row(children: [
               Expanded(child: Row(children: [nav, const SizedBox(width: 12), Flexible(child: name)])),
               SizedBox(width: 240, child: search),
-              Expanded(child: Align(alignment: Alignment.centerRight, child: actions)),
+              Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [controls, const SizedBox(width: 6), topActions])),
             ]),
     );
   }
@@ -1053,16 +1124,16 @@ class _SongRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
                     title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: _N.text(11.5, FontWeight.w600, on ? const Color(0xFFFF7A95) : _N.title),
+                    style: _N.text(13.0, FontWeight.w600, on ? const Color(0xFFFF7A95) : _N.title),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     theme.name.replaceAll(RegExp(r'\s*4K$'), '').trim(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: _N.text(10.5, FontWeight.w500, _N.hint),
+                    style: _N.text(11.5, FontWeight.w500, _N.hint),
                   ),
                 ]),
               ),
@@ -1111,10 +1182,10 @@ class _FileRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(11.5, FontWeight.w500, _N.title)),
+              Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _N.text(13.0, FontWeight.w500, _N.title)),
               if (meta.isNotEmpty) ...[
-                const SizedBox(height: 1),
-                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(9.8, FontWeight.w400, _N.hint)),
+                const SizedBox(height: 2),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(11.0, FontWeight.w400, _N.hint)),
               ],
             ]),
           ),

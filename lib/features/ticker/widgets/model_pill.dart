@@ -46,8 +46,8 @@ class _ModelPillState extends State<ModelPill> {
     final labelTint = active
         ? (Color.lerp(VColors.textPrimary, accent, widget.isExpanded ? 0.45 : 0.25) ?? VColors.textPrimary)
         : VColors.textTertiary;
-    final name = VType.caption(color: labelTint, weight: FontWeight.w600).copyWith(fontSize: 11, height: 14 / 11);
-    final time = VType.caption(color: VColors.textTertiary, weight: FontWeight.w500).copyWith(fontSize: 11, height: 14 / 11);
+    final name = VType.caption(color: labelTint, weight: FontWeight.w600).copyWith(fontSize: 12.5, height: 1.25);
+    final time = VType.caption(color: VColors.textTertiary, weight: FontWeight.w500).copyWith(fontSize: 11.5, height: 1.25);
     final hasSummary = active && (item.summary.isNotEmpty || waiting);
 
     return VPress(
@@ -104,8 +104,8 @@ class _ModelPillState extends State<ModelPill> {
                         overflow: TextOverflow.ellipsis,
                         style: VOneLine.rowStyle.copyWith(
                           color: widget.isExpanded ? VColors.textPrimary : VColors.textSecondary,
-                          fontSize: 10.2,
-                          height: 1.26,
+                          fontSize: 12.0,
+                          height: 1.30,
                         ),
                       ),
               ),

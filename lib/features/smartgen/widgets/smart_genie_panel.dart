@@ -599,23 +599,28 @@ class _SmartGeniePanelState extends State<SmartGeniePanel> {
   @override
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
-    final pw = sw > 700 ? 360.0 : (sw - 96).clamp(240.0, 360.0);
+    final pw = sw > 700 ? 360.0 : (sw - 96).clamp(240.0, 340.0);
     _msgMaxWidth = pw - 80;
-    return GlassPanel.window(
-      child: SizedBox(
-        width: pw,
-        height: 520,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildHeader(),
-            if (!widget.isPro) _buildProBanner(),
-            Expanded(child: _buildHistory()),
-            if (_pendingAttachments.isNotEmpty) _buildAttachmentStrip(),
-            _buildInput(),
-          ],
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, box) {
+        final maxH = box.hasBoundedHeight && box.maxHeight.isFinite ? box.maxHeight.clamp(280.0, 520.0) : 440.0;
+        return GlassPanel.window(
+          child: SizedBox(
+            width: pw,
+            height: maxH,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(),
+                if (!widget.isPro) _buildProBanner(),
+                Expanded(child: _buildHistory()),
+                if (_pendingAttachments.isNotEmpty) _buildAttachmentStrip(),
+                _buildInput(),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

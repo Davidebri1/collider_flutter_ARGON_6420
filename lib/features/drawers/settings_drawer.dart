@@ -191,10 +191,10 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.callout(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 12.5, shadows: _projShadow)),
+                  Text(label, style: VType.callout(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 13.0, shadows: _projShadow)),
                   if (sub != null) ...[
                     const SizedBox(height: 1),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.caption(color: const Color(0xCCFFFFFF)).copyWith(fontSize: 10.0, shadows: _projShadow)),
+                    Text(sub, style: VType.caption(color: const Color(0xCCFFFFFF)).copyWith(fontSize: 11.0, shadows: _projShadow)),
                   ],
                 ],
               ),
@@ -342,7 +342,7 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
           ],
         ),
         const SizedBox(height: 6),
-        _link('Launch Configurator', () => openUrl('/config'), badge: 'Config'),
+        _link('Model & App Configurator', () => openUrl('/config'), badge: 'Open'),
         _link('Purchased Themes & Media', w.onOpenPurchased),
         _link('Upgrade Plan & Quotas', w.onOpenUpgrade, badge: AccountStore.tier, badgeColor: tierColor),
         if (_phone.isNotEmpty && _qr.isNotEmpty) _link('Phone QR Instant Link', _showPhone, badge: 'Live'),
@@ -373,32 +373,11 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Optical DOF Gaussian blur + atmospheric vignette behind the borderless foreground projection so underlying text never collides.
+            // Unblurred translucent dismiss backdrop — preserves sharp resting wallpaper behind Settings
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _handleClose,
-              child: AnimatedBuilder(
-                animation: _curve,
-                builder: (_, __) {
-                  final v = _curve.value.clamp(0.0, 1.0);
-                  final sigma = 22.0 * v;
-                  return BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: const Alignment(0, 0.4),
-                          radius: 0.95,
-                          colors: [
-                            Colors.black.withValues(alpha: 0.64 * v),
-                            Colors.black.withValues(alpha: 0.34 * v),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+              child: const SizedBox.expand(),
             ),
             Align(
               alignment: Alignment.bottomCenter,
@@ -419,21 +398,22 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                         ),
                       ),
                     ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 256, maxWidth: 300, maxHeight: 330),
+                    child: SizedBox(
+                      width: 308,
+                      height: 332,
                       child: GestureDetector(
                         onTap: () {},
-                        child: AnimatedSize(
-                          duration: VMotion.fast,
-                          curve: Curves.easeOutCubic,
+                        child: VGlass(
+                          material: VMaterial.modal,
+                          radius: VRadius.card,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                           child: Column(
-                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _tabs(),
                               Container(height: 0.5, color: const Color(0x33FFFFFF)),
                               const SizedBox(height: 4),
-                              Flexible(
+                              Expanded(
                                 child: EdgeFade(
                                   fadeHeight: 14,
                                   child: SingleChildScrollView(
@@ -443,6 +423,15 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                                             mainAxisSize: MainAxisSize.min,
                                             crossAxisAlignment: CrossAxisAlignment.stretch,
                                             children: [
+                                              _link(
+                                                'Model & App Configurator',
+                                                () => openUrl('/config'),
+                                                badge: 'Open',
+                                              ),
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(vertical: 4),
+                                                child: Divider(height: 0.5, color: Color(0x28FFFFFF)),
+                                              ),
                                               _row(
                                                 'Incognito Session',
                                                 VToggle(value: w.incognito, onChanged: w.onIncognito),
@@ -451,7 +440,7 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                                               _row(
                                                 'Save to History',
                                                 VToggle(value: w.autosave, onChanged: w.incognito ? null : w.onAutosave),
-                                                sub: 'Persist threads & Smart Gen',
+                                                sub: 'Persist threads & cards',
                                               ),
                                               if (w.onLiveVideo != null)
                                                 _row(
@@ -463,7 +452,6 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                                                 padding: EdgeInsets.symmetric(vertical: 4),
                                                 child: Divider(height: 0.5, color: Color(0x28FFFFFF)),
                                               ),
-                                              _link('Launch Configurator', () => openUrl('/config'), badge: '6426'),
                                               _link('Purchased Themes', w.onOpenPurchased),
                                               _link('Upgrade Plan', w.onOpenUpgrade),
                                             ],

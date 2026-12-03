@@ -550,8 +550,8 @@ class _MarketScreenState extends State<MarketScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(it.model, maxLines: 1, style: VType.caption(color: VColors.accentCyan, weight: FontWeight.w600).copyWith(fontSize: 9.5)),
-                                  Text(it.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.body(color: Colors.white, weight: FontWeight.w600)),
+                                  Text(it.model, maxLines: 1, style: VType.caption(color: VColors.accentCyan, weight: FontWeight.w600).copyWith(fontSize: 11.0)),
+                                  Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: VType.body(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 13.0)),
                                 ],
                               ),
                             ),

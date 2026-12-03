@@ -495,7 +495,646 @@ class VOrnament extends StatelessWidget {
 class VRailItem {
   final IconData icon;
   final String label;
-  const VRailItem(this.icon, this.label);
+  final String? iconKey;
+  const VRailItem(this.icon, this.label, [this.iconKey]);
+}
+
+/// Free-standing multi-layer Windows 11 / macOS / SeelenUI 3D colored OS icon.
+class VOsAppIcon extends StatelessWidget {
+  final String? iconKey;
+  final IconData? fallbackIcon;
+  final double size;
+  final bool selected;
+  final bool dimmed;
+
+  const VOsAppIcon({
+    super.key,
+    this.iconKey,
+    this.fallbackIcon,
+    this.size = 34,
+    this.selected = false,
+    this.dimmed = false,
+  });
+
+  static (List<Color>, String) _specFor(String? key, IconData? icon) {
+    final k = (key ?? '').toLowerCase();
+    if (k == 'home' || k == 'compose' || k == 'home_compose' || icon == Icons.home_rounded || icon == Icons.edit_note_rounded || icon == Icons.chat_bubble_rounded) {
+      return (const [Color(0xFFF97316), Color(0xFF38BDF8), Color(0xFFFDE047)], 'home');
+    }
+    if (k == 'settings' || k == 'system' || icon == Icons.tune_rounded || icon == Icons.settings_suggest_outlined || icon == Icons.settings_rounded) {
+      return (const [Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFF0284C7)], 'settings');
+    }
+    if (k == 'apps' || icon == Icons.apps_rounded || icon == Icons.grid_view_rounded) {
+      return (const [Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF6366F1)], 'apps');
+    }
+    if (k == 'boards' || icon == Icons.dashboard_rounded) {
+      return (const [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF1D4ED8)], 'boards');
+    }
+    if (k == 'smart_gen' || k == 'smartgen' || k == 'cards' || k == 'generated' || icon == Icons.style_rounded) {
+      return (const [Color(0xFFA855F7), Color(0xFF38BDF8), Color(0xFFFBBF24)], 'smart_gen');
+    }
+    if (k == 'discover' || icon == Icons.explore_outlined) {
+      return (const [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFFF453A)], 'discover');
+    }
+    if (k == 'theme_gallery' || k == 'gallery' || k == 'free' || k == 'images' || icon == Icons.collections_rounded || icon == Icons.collections_outlined) {
+      return (const [Color(0xFF38BDF8), Color(0xFF34D399), Color(0xFFFBBF24)], 'theme_gallery');
+    }
+    if (k == 'premium_market' || k == 'premium' || k == 'live' || k == 'videos' || icon == Icons.workspace_premium_rounded) {
+      return (const [Color(0xFFC084FC), Color(0xFF6366F1), Color(0xFFFBBF24)], 'premium_market');
+    }
+    if (k == 'files' || k == 'all' || icon == Icons.folder_open_rounded) {
+      return (const [Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFF2563EB)], 'files');
+    }
+    if (k == 'uploaded' || k == 'attachments' || icon == Icons.attach_file_rounded) {
+      return (const [Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFF0284C7)], 'uploaded');
+    }
+    if (k == 'purchased') {
+      return (const [Color(0xFFC084FC), Color(0xFF7C3AED), Color(0xFFF59E0B)], 'purchased');
+    }
+    if (k == 'downloaded') {
+      return (const [Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFF10B981)], 'downloaded');
+    }
+    if (k == 'documents' || k == 'artifacts' || icon == Icons.description_outlined) {
+      return (const [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFFFBBF24)], 'documents');
+    }
+    if (k == 'music' || icon == Icons.music_note_rounded) {
+      return (const [Color(0xFFFF6B8B), Color(0xFFF43F5E), Color(0xFFFBBF24)], 'music');
+    }
+    if (k == 'browser' || k == 'engine' || k == 'tabs' || icon == Icons.tab_rounded || icon == Icons.travel_explore_rounded) {
+      return (const [Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFF2563EB)], 'browser');
+    }
+    if (k == 'new' || icon == Icons.add_rounded) {
+      return (const [Color(0xFF34D399), Color(0xFF10B981), Color(0xFF059669)], 'new');
+    }
+    if (k == 'history' || icon == Icons.history_rounded || icon == Icons.forum_outlined) {
+      return (const [Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFF38BDF8)], 'history');
+    }
+    if (k == 'search' || icon == Icons.search_rounded) {
+      return (const [Color(0xFF38BDF8), Color(0xFF34D399), Color(0xFF3B82F6)], 'search');
+    }
+    if (k == 'canvas' || icon == Icons.crop_free_rounded) {
+      return (const [Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFFA855F7)], 'canvas');
+    }
+    if (k == 'genie' || k == 'outputs' || icon == Icons.assistant_rounded || icon == Icons.output_rounded) {
+      return (const [Color(0xFFF472B6), Color(0xFFA855F7), Color(0xFFFBBF24)], 'genie');
+    }
+    return (const [Color(0xFF38BDF8), Color(0xFF3B82F6), Color(0xFF1D4ED8)], 'compose');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (colors, glyphKind) = _specFor(iconKey, fallbackIcon);
+    return AnimatedOpacity(
+      duration: VMotion.fast,
+      opacity: dimmed ? 0.46 : 1.0,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _OsAppIconPainter(colors: colors, kind: glyphKind, selected: selected),
+        ),
+      ),
+    );
+  }
+}
+
+class _OsAppIconPainter extends CustomPainter {
+  final List<Color> colors;
+  final String kind;
+  final bool selected;
+  const _OsAppIconPainter({required this.colors, required this.kind, this.selected = false});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+
+    final shadowPaint = Paint()
+      ..color = const Color(0x66000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.8);
+
+    Shader grad(Rect bounds, List<Color> cols, {Alignment begin = Alignment.topLeft, Alignment end = Alignment.bottomRight}) =>
+        LinearGradient(begin: begin, end: end, colors: cols).createShader(bounds);
+
+    switch (kind) {
+      case 'home':
+      case 'compose':
+        // Full-color 3D Home House silhouette (coral-terracotta roof + cream facade + amber window + cobalt door)
+        final wallRect = Rect.fromCenter(center: center + Offset(0, r * 0.24), width: r * 1.26, height: r * 0.96);
+        final wallRRect = RRect.fromRectAndCorners(
+          wallRect,
+          bottomLeft: Radius.circular(r * 0.22),
+          bottomRight: Radius.circular(r * 0.22),
+          topLeft: Radius.circular(r * 0.06),
+          topRight: Radius.circular(r * 0.06),
+        );
+        canvas.drawRRect(wallRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(
+          wallRRect,
+          Paint()..shader = grad(wallRect, const [Color(0xFFFFFBEB), Color(0xFFFDE68A)]),
+        );
+        // Chimney on upper right
+        final chimney = RRect.fromRectAndRadius(
+          Rect.fromLTWH(center.dx + r * 0.28, center.dy - r * 0.68, r * 0.24, r * 0.36),
+          Radius.circular(r * 0.06),
+        );
+        canvas.drawRRect(chimney, Paint()..color = const Color(0xFFEA580C));
+        // Sunlit warm coral-crimson pitched roof
+        final roof = Path()
+          ..moveTo(center.dx, center.dy - r * 0.78)
+          ..lineTo(center.dx + r * 0.88, center.dy - r * 0.04)
+          ..lineTo(center.dx + r * 0.70, center.dy + r * 0.08)
+          ..lineTo(center.dx, center.dy - r * 0.50)
+          ..lineTo(center.dx - r * 0.70, center.dy + r * 0.08)
+          ..lineTo(center.dx - r * 0.88, center.dy - r * 0.04)
+          ..close();
+        canvas.drawPath(roof.shift(const Offset(0, 1.8)), shadowPaint);
+        canvas.drawPath(
+          roof,
+          Paint()..shader = grad(Rect.fromCircle(center: center, radius: r), const [Color(0xFFFF6B6B), Color(0xFFEF4444), Color(0xFFEA580C)]),
+        );
+        // Glowing golden window on left + sapphire front door on right
+        final winRect = Rect.fromLTWH(wallRect.left + r * 0.20, wallRect.top + r * 0.28, r * 0.34, r * 0.34);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(winRect, Radius.circular(r * 0.08)),
+          Paint()..shader = grad(winRect, const [Color(0xFFFDE047), Color(0xFFF59E0B)]),
+        );
+        final doorRect = Rect.fromLTWH(wallRect.right - r * 0.52, wallRect.top + r * 0.24, r * 0.34, wallRect.height - r * 0.24);
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(doorRect, topLeft: Radius.circular(r * 0.14), topRight: Radius.circular(r * 0.14), bottomRight: Radius.circular(r * 0.06)),
+          Paint()..shader = grad(doorRect, const [Color(0xFF38BDF8), Color(0xFF2563EB)]),
+        );
+        canvas.drawCircle(Offset(doorRect.right - r * 0.09, doorRect.center.dy + r * 0.04), r * 0.045, Paint()..color = const Color(0xFFFDE047));
+
+      case 'settings':
+        const toothCount = 8;
+        final outerR = r * 0.88;
+        final bodyR = r * 0.66;
+        final innerR = r * 0.38;
+        final shadowCenter = Offset(center.dx, center.dy + 1.8);
+        for (int i = 0; i < toothCount; i++) {
+          final a = i * (2 * math.pi / toothCount);
+          canvas.save();
+          canvas.translate(shadowCenter.dx, shadowCenter.dy);
+          canvas.rotate(a);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(0, -bodyR * 0.95), width: r * 0.34, height: outerR - bodyR * 0.42),
+              Radius.circular(r * 0.08),
+            ),
+            shadowPaint,
+          );
+          canvas.restore();
+        }
+        canvas.drawCircle(shadowCenter, bodyR, shadowPaint);
+        final gearPaint = Paint()
+          ..shader = grad(
+            Rect.fromCircle(center: center, radius: outerR),
+            const [Color(0xFFF8FAFC), Color(0xFFCBD5E1), Color(0xFF64748B)],
+          );
+        for (int i = 0; i < toothCount; i++) {
+          final a = i * (2 * math.pi / toothCount);
+          canvas.save();
+          canvas.translate(center.dx, center.dy);
+          canvas.rotate(a);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(0, -bodyR * 0.95), width: r * 0.34, height: outerR - bodyR * 0.42),
+              Radius.circular(r * 0.08),
+            ),
+            gearPaint,
+          );
+          canvas.restore();
+        }
+        canvas.drawCircle(center, bodyR, gearPaint);
+        canvas.drawCircle(
+          center,
+          innerR,
+          Paint()
+            ..shader = grad(
+              Rect.fromCircle(center: center, radius: innerR),
+              const [Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xFF1E3A8A)],
+            ),
+        );
+        canvas.drawCircle(
+          center,
+          innerR,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4
+            ..color = Colors.white.withValues(alpha: 0.85),
+        );
+
+      case 'apps':
+        final tileColors = const [
+          [Color(0xFFFF7A95), Color(0xFFF43F5E)], // Coral Rose
+          [Color(0xFF34D399), Color(0xFF059669)], // Emerald Teal
+          [Color(0xFFFDE047), Color(0xFFF59E0B)], // Warm Gold
+          [Color(0xFFA78BFA), Color(0xFF6D28D9)], // Vivid Violet
+        ];
+        final tileS = r * 0.72;
+        final gap = r * 0.14;
+        int idx = 0;
+        for (int row = 0; row < 2; row++) {
+          for (int col = 0; col < 2; col++) {
+            final dx = center.dx + (col == 0 ? -(tileS / 2 + gap / 2) : (tileS / 2 + gap / 2));
+            final dy = center.dy + (row == 0 ? -(tileS / 2 + gap / 2) : (tileS / 2 + gap / 2));
+            final rectItem = Rect.fromCenter(center: Offset(dx, dy), width: tileS, height: tileS);
+            final tr = RRect.fromRectAndRadius(rectItem, Radius.circular(r * 0.16));
+            canvas.drawRRect(tr.shift(const Offset(0, 1.8)), shadowPaint);
+            canvas.drawRRect(tr, Paint()..shader = grad(rectItem, tileColors[idx++]));
+          }
+        }
+
+      case 'smart_gen':
+        final cards = [
+          (Rect.fromCenter(center: center + Offset(-r * 0.36, 0), width: r * 0.72, height: r * 1.44), const [Color(0xFF38BDF8), Color(0xFF0284C7)]),
+          (Rect.fromCenter(center: center + Offset(r * 0.36, -r * 0.38), width: r * 0.72, height: r * 0.66), const [Color(0xFFF472B6), Color(0xFFDB2777)]),
+          (Rect.fromCenter(center: center + Offset(r * 0.36, r * 0.38), width: r * 0.72, height: r * 0.66), const [Color(0xFFFBBF24), Color(0xFFD97706)]),
+        ];
+        for (final (rectItem, cols) in cards) {
+          final rr = RRect.fromRectAndRadius(rectItem, Radius.circular(r * 0.18));
+          canvas.drawRRect(rr.shift(const Offset(0, 1.8)), shadowPaint);
+          canvas.drawRRect(rr, Paint()..shader = grad(rectItem, cols));
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(rectItem.left + r * 0.10, rectItem.top + r * 0.12, rectItem.width - r * 0.20, r * 0.12),
+              Radius.circular(r * 0.05),
+            ),
+            Paint()..color = Colors.white.withValues(alpha: 0.85),
+          );
+        }
+
+      case 'discover':
+        final starPath = Path()
+          ..moveTo(center.dx, center.dy - r * 0.90)
+          ..lineTo(center.dx + r * 0.26, center.dy - r * 0.26)
+          ..lineTo(center.dx + r * 0.90, center.dy)
+          ..lineTo(center.dx + r * 0.26, center.dy + r * 0.26)
+          ..lineTo(center.dx, center.dy + r * 0.90)
+          ..lineTo(center.dx - r * 0.26, center.dy + r * 0.26)
+          ..lineTo(center.dx - r * 0.90, center.dy)
+          ..lineTo(center.dx - r * 0.26, center.dy - r * 0.26)
+          ..close();
+        canvas.drawPath(starPath.shift(const Offset(0, 1.8)), shadowPaint);
+        canvas.drawPath(
+          starPath,
+          Paint()
+            ..shader = grad(
+              Rect.fromCircle(center: center, radius: r * 0.90),
+              const [Color(0xFF38BDF8), Color(0xFF6366F1), Color(0xFFF43F5E)],
+            ),
+        );
+        canvas.drawCircle(center, r * 0.20, Paint()..color = Colors.white);
+
+      case 'theme_gallery':
+        final frameRect = Rect.fromCenter(center: center, width: r * 1.62, height: r * 1.28);
+        final frameRRect = RRect.fromRectAndRadius(frameRect, Radius.circular(r * 0.24));
+        canvas.drawRRect(frameRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(
+          frameRRect,
+          Paint()..shader = grad(frameRect, const [Color(0xFF38BDF8), Color(0xFF1D4ED8)]),
+        );
+        canvas.drawCircle(
+          Offset(frameRect.left + r * 0.44, frameRect.top + r * 0.38),
+          r * 0.20,
+          Paint()..color = const Color(0xFFFDE047),
+        );
+        final mountain = Path()
+          ..moveTo(frameRect.left + r * 0.10, frameRect.bottom - r * 0.12)
+          ..lineTo(frameRect.left + r * 0.65, frameRect.top + r * 0.56)
+          ..lineTo(frameRect.left + r * 1.05, frameRect.bottom - r * 0.30)
+          ..lineTo(frameRect.right - r * 0.32, frameRect.top + r * 0.68)
+          ..lineTo(frameRect.right - r * 0.10, frameRect.bottom - r * 0.12)
+          ..close();
+        canvas.drawPath(mountain, Paint()..color = const Color(0xFF34D399));
+
+      case 'premium_market':
+        final screenRect = Rect.fromCenter(center: center, width: r * 1.66, height: r * 1.24);
+        final screenRRect = RRect.fromRectAndRadius(screenRect, Radius.circular(r * 0.24));
+        canvas.drawRRect(screenRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(
+          screenRRect,
+          Paint()..shader = grad(screenRect, const [Color(0xFFC084FC), Color(0xFF4F46E5), Color(0xFF0F172A)]),
+        );
+        final playPath = Path()
+          ..moveTo(center.dx - r * 0.18, center.dy - r * 0.34)
+          ..lineTo(center.dx + r * 0.36, center.dy)
+          ..lineTo(center.dx - r * 0.18, center.dy + r * 0.34)
+          ..close();
+        canvas.drawPath(playPath.shift(const Offset(0, 1.2)), shadowPaint);
+        canvas.drawPath(playPath, Paint()..color = const Color(0xFFFDE047));
+
+      case 'files':
+      case 'uploaded':
+      case 'downloaded':
+        final backRect = Rect.fromCenter(center: center + Offset(0, -r * 0.08), width: r * 1.62, height: r * 1.18);
+        final backTab = Path()
+          ..moveTo(backRect.left, backRect.top + r * 0.24)
+          ..lineTo(backRect.left, backRect.top + r * 0.12)
+          ..quadraticBezierTo(backRect.left, backRect.top, backRect.left + r * 0.16, backRect.top)
+          ..lineTo(backRect.left + r * 0.64, backRect.top)
+          ..lineTo(backRect.left + r * 0.82, backRect.top + r * 0.20)
+          ..lineTo(backRect.right - r * 0.16, backRect.top + r * 0.20)
+          ..quadraticBezierTo(backRect.right, backRect.top + r * 0.20, backRect.right, backRect.top + r * 0.36)
+          ..lineTo(backRect.right, backRect.bottom - r * 0.16)
+          ..quadraticBezierTo(backRect.right, backRect.bottom, backRect.right - r * 0.16, backRect.bottom)
+          ..lineTo(backRect.left + r * 0.16, backRect.bottom)
+          ..quadraticBezierTo(backRect.left, backRect.bottom, backRect.left, backRect.bottom - r * 0.16)
+          ..close();
+        canvas.drawPath(backTab.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawPath(backTab, Paint()..color = const Color(0xFFD97706));
+        final frontRect = Rect.fromCenter(center: center + Offset(0, r * 0.14), width: r * 1.64, height: r * 1.00);
+        final frontPocket = RRect.fromRectAndRadius(frontRect, Radius.circular(r * 0.20));
+        canvas.drawRRect(
+          frontPocket,
+          Paint()..shader = grad(frontRect, const [Color(0xFFFDE047), Color(0xFFF59E0B)]),
+        );
+        final claspRect = Rect.fromCenter(center: Offset(center.dx, frontRect.bottom - r * 0.14), width: r * 0.66, height: r * 0.20);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(claspRect, Radius.circular(r * 0.08)),
+          Paint()..color = kind == 'downloaded' ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+        );
+
+      case 'purchased':
+        final handlePaint = Paint()
+          ..color = const Color(0xFFFDE047)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = r * 0.14
+          ..strokeCap = StrokeCap.round;
+        canvas.drawArc(
+          Rect.fromCenter(center: center + Offset(0, -r * 0.38), width: r * 0.68, height: r * 0.60),
+          math.pi,
+          math.pi,
+          false,
+          handlePaint,
+        );
+        final bagRect = Rect.fromCenter(center: center + Offset(0, r * 0.16), width: r * 1.42, height: r * 1.14);
+        final bagRRect = RRect.fromRectAndRadius(bagRect, Radius.circular(r * 0.22));
+        canvas.drawRRect(bagRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(bagRRect, Paint()..shader = grad(bagRect, const [Color(0xFFC084FC), Color(0xFF7C3AED)]));
+        canvas.drawCircle(center + Offset(0, r * 0.16), r * 0.24, Paint()..color = const Color(0xFFFDE047));
+
+      case 'documents':
+        final pageRect = Rect.fromCenter(center: center + Offset(0, r * 0.04), width: r * 1.28, height: r * 1.56);
+        final pageRRect = RRect.fromRectAndRadius(pageRect, Radius.circular(r * 0.18));
+        canvas.drawRRect(pageRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(pageRRect, Paint()..shader = grad(pageRect, const [Color(0xFF38BDF8), Color(0xFF0284C7)]));
+        for (int i = -1; i <= 1; i++) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(center.dx + i * r * 0.34, pageRect.top + r * 0.04), width: r * 0.14, height: r * 0.24),
+              Radius.circular(r * 0.06),
+            ),
+            Paint()..color = const Color(0xFF0F172A),
+          );
+        }
+        final rulePaint = Paint()
+          ..color = Colors.white
+          ..strokeWidth = r * 0.12
+          ..strokeCap = StrokeCap.round;
+        for (int i = 0; i < 3; i++) {
+          final y = center.dy - r * 0.22 + i * r * 0.30;
+          canvas.drawLine(
+            Offset(center.dx - r * 0.36, y),
+            Offset(center.dx + (i == 2 ? r * 0.14 : r * 0.36), y),
+            rulePaint,
+          );
+        }
+
+      case 'music':
+        final noteBounds = Rect.fromCircle(center: center, radius: r * 0.85);
+        final noteShader = grad(noteBounds, const [Color(0xFFFF6B8B), Color(0xFFF43F5E), Color(0xFFF59E0B)]);
+        final stemPaint = Paint()
+          ..shader = noteShader
+          ..strokeWidth = r * 0.18
+          ..strokeCap = StrokeCap.round;
+        final leftX = center.dx - r * 0.24;
+        final rightX = center.dx + r * 0.38;
+        final topY = center.dy - r * 0.58;
+        final botY = center.dy + r * 0.34;
+        canvas.drawLine(Offset(leftX, botY), Offset(leftX, topY + r * 0.12), stemPaint);
+        canvas.drawLine(Offset(rightX, botY - r * 0.10), Offset(rightX, topY), stemPaint);
+        final beam = Path()
+          ..moveTo(leftX - r * 0.08, topY + r * 0.06)
+          ..lineTo(rightX + r * 0.08, topY - r * 0.08)
+          ..lineTo(rightX + r * 0.08, topY + r * 0.18)
+          ..lineTo(leftX - r * 0.08, topY + r * 0.32)
+          ..close();
+        canvas.drawPath(beam.shift(const Offset(0, 1.5)), shadowPaint);
+        canvas.drawPath(beam, Paint()..shader = noteShader);
+        final ovalL = Rect.fromCenter(center: Offset(leftX - r * 0.12, botY + r * 0.06), width: r * 0.50, height: r * 0.38);
+        final ovalR = Rect.fromCenter(center: Offset(rightX - r * 0.12, botY - r * 0.06), width: r * 0.50, height: r * 0.38);
+        canvas.drawOval(ovalL.shift(const Offset(0, 1.5)), shadowPaint);
+        canvas.drawOval(ovalR.shift(const Offset(0, 1.5)), shadowPaint);
+        canvas.drawOval(ovalL, Paint()..shader = noteShader);
+        canvas.drawOval(ovalR, Paint()..shader = noteShader);
+
+      case 'browser':
+        final globeR = r * 0.78;
+        final ringBounds = Rect.fromCircle(center: center, radius: globeR);
+        canvas.drawCircle(
+          center + const Offset(0, 1.8),
+          globeR,
+          Paint()
+            ..color = const Color(0x55000000)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.24
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        );
+        canvas.drawArc(
+          ringBounds,
+          -math.pi * 0.85,
+          math.pi * 1.45,
+          false,
+          Paint()
+            ..shader = grad(ringBounds, const [Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFF2563EB)])
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.28
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.drawArc(
+          ringBounds.deflate(r * 0.22),
+          math.pi * 0.10,
+          math.pi * 1.25,
+          false,
+          Paint()
+            ..shader = grad(ringBounds, const [Color(0xFF38BDF8), Color(0xFF1D4ED8)])
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.24
+            ..strokeCap = StrokeCap.round,
+        );
+
+      case 'boards':
+        final colW = r * 0.44;
+        final gap = r * 0.14;
+        final colHeights = [r * 1.48, r * 1.18, r * 1.34];
+        final colGrads = const [
+          [Color(0xFF38BDF8), Color(0xFF0284C7)],
+          [Color(0xFFFBBF24), Color(0xFFD97706)],
+          [Color(0xFF34D399), Color(0xFF059669)],
+        ];
+        for (int i = 0; i < 3; i++) {
+          final cx = center.dx + (i - 1) * (colW + gap);
+          final topY = center.dy - r * 0.72;
+          final rectItem = Rect.fromLTWH(cx - colW / 2, topY, colW, colHeights[i]);
+          final rr = RRect.fromRectAndRadius(rectItem, Radius.circular(r * 0.14));
+          canvas.drawRRect(rr.shift(const Offset(0, 1.8)), shadowPaint);
+          canvas.drawRRect(rr, Paint()..shader = grad(rectItem, colGrads[i]));
+        }
+
+      case 'canvas':
+        final pA = center + Offset(-r * 0.44, -r * 0.34);
+        final pB = center + Offset(r * 0.46, -r * 0.18);
+        final pC = center + Offset(-r * 0.06, r * 0.48);
+        final lineP = Paint()
+          ..color = const Color(0xFF38BDF8)
+          ..strokeWidth = r * 0.14
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(pA, pB, lineP);
+        canvas.drawLine(pB, pC, lineP);
+        canvas.drawLine(pC, pA, lineP);
+        for (final (pt, col) in [
+          (pA, const Color(0xFF2DD4BF)),
+          (pB, const Color(0xFFA855F7)),
+          (pC, const Color(0xFFFBBF24)),
+        ]) {
+          canvas.drawCircle(pt + const Offset(0, 1.6), r * 0.28, shadowPaint);
+          canvas.drawCircle(pt, r * 0.28, Paint()..color = col);
+          canvas.drawCircle(pt, r * 0.11, Paint()..color = Colors.white);
+        }
+
+      case 'new':
+        // Sculpted 3D Compose Sheet + Diagonal Stylus Pencil (no medical cross!)
+        final noteRect = Rect.fromCenter(center: center + Offset(-r * 0.08, r * 0.06), width: r * 1.24, height: r * 1.38);
+        final noteRRect = RRect.fromRectAndRadius(noteRect, Radius.circular(r * 0.26));
+        canvas.drawRRect(noteRRect.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(
+          noteRRect,
+          Paint()..shader = grad(noteRect, const [Color(0xFF38BDF8), Color(0xFF0284C7)]),
+        );
+        final lPaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.90)
+          ..strokeWidth = r * 0.11
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(noteRect.left + r * 0.26, noteRect.top + r * 0.42), Offset(noteRect.right - r * 0.34, noteRect.top + r * 0.42), lPaint);
+        canvas.drawLine(Offset(noteRect.left + r * 0.26, noteRect.top + r * 0.72), Offset(noteRect.right - r * 0.44, noteRect.top + r * 0.72), lPaint);
+        canvas.drawLine(Offset(noteRect.left + r * 0.26, noteRect.top + r * 1.02), Offset(noteRect.right - r * 0.56, noteRect.top + r * 1.02), lPaint);
+        // Diagonal golden-amber pencil over top-right corner
+        canvas.save();
+        canvas.translate(center.dx + r * 0.24, center.dy - r * 0.14);
+        canvas.rotate(-math.pi / 4);
+        final penRect = Rect.fromCenter(center: Offset.zero, width: r * 1.04, height: r * 0.28);
+        final penRRect = RRect.fromRectAndRadius(penRect, Radius.circular(r * 0.10));
+        canvas.drawRRect(penRRect.shift(const Offset(0, 1.5)), shadowPaint);
+        canvas.drawRRect(penRRect, Paint()..shader = grad(penRect, const [Color(0xFFFDE047), Color(0xFFF97316)]));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(penRect.left, penRect.top, r * 0.22, penRect.height), Radius.circular(r * 0.08)),
+          Paint()..color = Colors.white,
+        );
+        canvas.restore();
+
+      case 'history':
+        final backRect = Rect.fromCenter(center: center + Offset(r * 0.24, -r * 0.22), width: r * 1.12, height: r * 0.84);
+        final backBubble = RRect.fromRectAndRadius(backRect, Radius.circular(r * 0.24));
+        canvas.drawRRect(backBubble.shift(const Offset(0, 1.8)), shadowPaint);
+        canvas.drawRRect(
+          backBubble,
+          Paint()..shader = grad(backRect, const [Color(0xFF38BDF8), Color(0xFF0284C7)]),
+        );
+        final frontRect = Rect.fromCenter(center: center + Offset(-r * 0.16, r * 0.18), width: r * 1.24, height: r * 0.94);
+        final frontBubble = RRect.fromRectAndRadius(frontRect, Radius.circular(r * 0.26));
+        canvas.drawRRect(frontBubble.shift(const Offset(0, 2.0)), shadowPaint);
+        canvas.drawRRect(
+          frontBubble,
+          Paint()..shader = grad(frontRect, const [Color(0xFFFDE047), Color(0xFFF59E0B), Color(0xFFD97706)]),
+        );
+        final lineP = Paint()
+          ..color = const Color(0xFF1E293B)
+          ..strokeWidth = r * 0.12
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          Offset(frontRect.left + r * 0.24, frontRect.top + r * 0.32),
+          Offset(frontRect.right - r * 0.24, frontRect.top + r * 0.32),
+          lineP,
+        );
+        canvas.drawLine(
+          Offset(frontRect.left + r * 0.24, frontRect.top + r * 0.58),
+          Offset(frontRect.right - r * 0.44, frontRect.top + r * 0.58),
+          lineP,
+        );
+
+      case 'search':
+        final lensCenter = center + Offset(-r * 0.16, -r * 0.16);
+        final lensR = r * 0.52;
+        final handleEnd = center + Offset(r * 0.68, r * 0.68);
+        canvas.drawLine(
+          lensCenter + Offset(r * 0.36, r * 0.36) + const Offset(0, 1.8),
+          handleEnd + const Offset(0, 1.8),
+          Paint()
+            ..color = const Color(0x66000000)
+            ..strokeWidth = r * 0.26
+            ..strokeCap = StrokeCap.round
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+        );
+        canvas.drawLine(
+          lensCenter + Offset(r * 0.34, r * 0.34),
+          handleEnd,
+          Paint()
+            ..color = const Color(0xFF38BDF8)
+            ..strokeWidth = r * 0.24
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.drawCircle(lensCenter + const Offset(0, 1.8), lensR, shadowPaint);
+        canvas.drawCircle(
+          lensCenter,
+          lensR,
+          Paint()..color = const Color(0x551E293B),
+        );
+        final rimBounds = Rect.fromCircle(center: lensCenter, radius: lensR);
+        canvas.drawCircle(
+          lensCenter,
+          lensR,
+          Paint()
+            ..shader = grad(rimBounds, const [Color(0xFF34D399), Color(0xFF38BDF8), Color(0xFF3B82F6)])
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = r * 0.22,
+        );
+
+      default:
+        final starBounds = Rect.fromCircle(center: center, radius: r * 0.88);
+        final path = Path()
+          ..moveTo(center.dx, center.dy - r * 0.86)
+          ..quadraticBezierTo(center.dx, center.dy, center.dx + r * 0.86, center.dy)
+          ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy + r * 0.86)
+          ..quadraticBezierTo(center.dx, center.dy, center.dx - r * 0.86, center.dy)
+          ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy - r * 0.86)
+          ..close();
+        canvas.drawPath(path.shift(const Offset(0, 1.8)), shadowPaint);
+        canvas.drawPath(
+          path,
+          Paint()..shader = grad(starBounds, const [Color(0xFFF472B6), Color(0xFFA855F7), Color(0xFFFBBF24)]),
+        );
+        canvas.drawCircle(
+          center + Offset(r * 0.48, -r * 0.48),
+          r * 0.14,
+          Paint()..color = const Color(0xFFFDE047),
+        );
+    }
+
+    if (selected) {
+      final barRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(center.dx, size.height - 1.5), width: r * 0.72, height: 3.0),
+        const Radius.circular(2),
+      );
+      canvas.drawRRect(barRect, Paint()..color = const Color(0xFF38BDF8));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _OsAppIconPainter old) =>
+      old.kind != kind || old.colors != colors || old.selected != selected;
 }
 
 /// Side navigation rail: visionOS glass capsule floating beside the main spatial window.
@@ -533,10 +1172,10 @@ class VOrnamentRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = size <= 38;
     final horizontal = direction == Axis.horizontal;
-    final btnSize = compact ? (horizontal ? 30.0 : 36.0) : 42.0;
+    final iconSize = compact ? (horizontal ? 24.0 : 28.0) : 32.0;
     final entries = <Widget>[
       for (int i = 0; i < items.length; i++) ...[
-        if (i > 0) SizedBox(width: horizontal ? 6 : 0, height: horizontal ? 0 : (compact ? 8 : 10)),
+        if (i > 0) SizedBox(width: horizontal ? 8 : 0, height: horizontal ? 0 : (compact ? 10 : 12)),
         Semantics(
           button: true,
           label: items[i].label,
@@ -544,41 +1183,18 @@ class VOrnamentRail extends StatelessWidget {
             tooltip: items[i].label,
             onTap: dim.contains(i) ? null : () => onSelect(i),
             child: SizedBox(
-              width: compact ? (horizontal ? 44 : 52) : 58,
+              width: compact ? (horizontal ? 46 : 52) : 58,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AnimatedContainer(
-                    duration: VMotion.fast,
-                    width: btnSize,
-                    height: btnSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: i == active
-                          ? [
-                              BoxShadow(
-                                color: VHue.green.withValues(alpha: 0.40),
-                                blurRadius: 16,
-                                spreadRadius: -2,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: AnimatedScale(
-                      scale: i == active ? 1.08 : 1.0,
-                      duration: VMotion.fast,
-                      curve: Curves.easeOutCubic,
-                      child: Icon(
-                        items[i].icon,
-                        size: compact ? (horizontal ? 16 : 19) : 21,
-                        color: dim.contains(i)
-                            ? const Color(0x59FFFFFF)
-                            : (i == active ? Colors.white : VHue.green.withValues(alpha: 0.88)),
-                      ),
-                    ),
+                  VOsAppIcon(
+                    iconKey: items[i].iconKey,
+                    fallbackIcon: items[i].icon,
+                    size: iconSize,
+                    selected: i == active,
+                    dimmed: dim.contains(i),
                   ),
-                  SizedBox(height: horizontal ? 2 : 3),
+                  SizedBox(height: horizontal ? 3 : 4),
                   Text(
                     _shortLabel(items[i].label),
                     maxLines: 1,
@@ -587,9 +1203,14 @@ class VOrnamentRail extends StatelessWidget {
                     style: VType.caption(
                       color: dim.contains(i)
                           ? const Color(0x59FFFFFF)
-                          : (i == active ? VColors.textPrimary : VColors.textSecondary),
+                          : (i == active ? VColors.textPrimary : const Color(0xE0FFFFFF)),
                       weight: i == active ? FontWeight.w600 : FontWeight.w500,
-                    ).copyWith(fontSize: compact ? (horizontal ? 8.8 : 9.5) : 10.0),
+                    ).copyWith(
+                      fontSize: compact ? (horizontal ? 9.5 : 10.5) : 11.0,
+                      shadows: const [
+                        Shadow(color: Color(0xAA000000), blurRadius: 4, offset: Offset(0, 1)),
+                      ],
+                    ),
                   ),
                 ],
               ),
