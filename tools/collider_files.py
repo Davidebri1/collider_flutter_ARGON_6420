@@ -170,8 +170,8 @@ class Files:
             f.write(data)
         return os.path.basename(p)
 
-    def attachment_text(self, names, limit=6000):
-        """Text of uploaded files, for the models. Files that are not text are named only."""
+    def attachment_text(self, names, limit=0):
+        """Text of uploaded files, for the models (0 or None = full file content). Files that are not text are named only."""
         parts = []
         for n in names or []:
             p = self.path_for("uploaded", n)
@@ -179,7 +179,8 @@ class Files:
                 continue
             if self.kind(n) == "text":
                 try:
-                    body = open(p, encoding="utf-8", errors="ignore").read(limit)
+                    with open(p, encoding="utf-8", errors="ignore") as f:
+                        body = f.read(limit) if (limit and int(limit) > 0) else f.read()
                     parts.append(f"--- {n} ---\n{body}")
                     continue
                 except Exception:

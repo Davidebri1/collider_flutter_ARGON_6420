@@ -124,6 +124,26 @@ class BuilderAmbientFilter {
     0, 0, 0, 1, 0,
   ]);
 
+  /// Wraps a lightweight 112px [ambientFrame] with bilinear soft glow + mood tint
+  /// (ZERO per-frame `ImageFilter.blur` pass).
+  static Widget wrapLowResAmbient(Widget lowResChild, {bool loading = false}) {
+    final tinted = ColorFiltered(
+      colorFilter: _contrast,
+      child: ColorFiltered(
+        colorFilter: _brightness,
+        child: lowResChild,
+      ),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: Colors.black),
+        AnimatedOpacity(duration: const Duration(milliseconds: 350), curve: Curves.easeInOut, opacity: loading ? 0.3 : layerOpacity, child: tinted),
+        const ColoredBox(color: darkOverlay),
+      ],
+    );
+  }
+
   /// [child] with the source's treatment.
   static Widget wrap(Widget child, {double sigma = blurSigma, bool loading = false}) {
     final filtered = ColorFiltered(
@@ -172,7 +192,7 @@ String themeMediaUrl(String path) => path.startsWith('http') ? path : 'assets/$p
 
 class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   static final Map<String, VideoPlayerController> _videoPool = {};
-  static const int _maxVideoPool = 6;
+  static const int _maxVideoPool = 1;
 
   VideoPlayerController? _controller;
   LiveFrames? _frames;
@@ -192,14 +212,20 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
         old.theme.videoPath != widget.theme.videoPath ||
         old.preferVideo != widget.preferVideo ||
         old.builderAmbient != widget.builderAmbient) {
-      _detachCurrent(wasAmbient: old.builderAmbient);
+      _detachCurrent(wasAmbient: old.builderAmbient, disposePoolIfPoster: !widget.preferVideo);
       _boot();
     }
   }
 
-  void _detachCurrent({required bool wasAmbient}) {
+  void _detachCurrent({required bool wasAmbient, bool disposePoolIfPoster = false}) {
     _controller?.pause();
     _controller = null;
+    if (disposePoolIfPoster) {
+      for (final c in _videoPool.values) {
+        c.dispose();
+      }
+      _videoPool.clear();
+    }
     _frames?.release(wantAmbient: wasAmbient);
     _frames = null;
     _ready = false;
@@ -221,7 +247,7 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
       return;
     }
     if (widget.builderAmbient) {
-      _frames = LiveFrames(themeMediaUrl(path), fps: 15, wantAmbient: true);
+      _frames = LiveFrames(themeMediaUrl(path), width: 540, fps: 18, wantAmbient: true);
       _follow();
       if (mounted) setState(() {});
       return;
@@ -257,31 +283,32 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   @override
   void dispose() {
     PremiumAmbient.playing.removeListener(_follow);
-    _controller?.pause();
-    _frames?.release(wantAmbient: widget.builderAmbient);
+    _detachCurrent(wasAmbient: widget.builderAmbient, disposePoolIfPoster: true);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.builderAmbient) {
-      final posterFallback = BuilderAmbientFilter.wrap(
-        ThemePosterImage(theme: widget.theme, filterQuality: FilterQuality.medium),
+      final posterFallback = CachedThemeSurface(
+        assetPath: widget.theme.assetPath,
+        preset: ThemeBlurPreset.ambient,
+        placeholder: const ColoredBox(color: Colors.black),
       );
       final f = _frames;
       if (f == null) return posterFallback;
       return ValueListenableBuilder<ui.Image?>(
-        valueListenable: f.frame,
+        valueListenable: f.ambientFrame,
         builder: (_, img, __) {
           if (img != null) {
-            return ClipRect(
-              child: BuilderAmbientFilter.wrap(
+            return RepaintBoundary(
+              child: BuilderAmbientFilter.wrapLowResAmbient(
                 RawImage(
                   image: img,
                   fit: BoxFit.cover,
                   width: double.infinity,
                   height: double.infinity,
-                  filterQuality: FilterQuality.medium,
+                  filterQuality: FilterQuality.low,
                 ),
               ),
             );

@@ -505,6 +505,7 @@ class VOrnamentRail extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final double size;
   final Set<int> dim;
+  final Axis direction;
   const VOrnamentRail({
     super.key,
     required this.items,
@@ -512,91 +513,98 @@ class VOrnamentRail extends StatelessWidget {
     required this.onSelect,
     this.size = 38,
     this.dim = const {},
+    this.direction = Axis.vertical,
   });
 
   String _shortLabel(String s) {
+    final lower = s.trim().toLowerCase();
+    if (lower == 'conversations') return 'Chats';
     final parts = s.trim().split(RegExp(r'\s+'));
     if (parts.length == 1) return s;
-    if (s.toLowerCase().startsWith('new ')) return 'New';
-    if (s.toLowerCase().startsWith('my ')) return parts.last;
-    if (s.toLowerCase().contains('premium')) return 'Premium';
-    if (s.toLowerCase().contains('theme')) return 'Themes';
-    if (s.toLowerCase().contains('all ')) return 'All';
+    if (lower.startsWith('new ')) return 'New';
+    if (lower.startsWith('my ')) return parts.last;
+    if (lower.contains('premium')) return 'Premium';
+    if (lower.contains('theme')) return 'Themes';
+    if (lower.contains('all ')) return 'All';
     return parts.first;
   }
 
   @override
   Widget build(BuildContext context) {
     final compact = size <= 38;
-    final btnSize = compact ? 36.0 : 42.0;
+    final horizontal = direction == Axis.horizontal;
+    final btnSize = compact ? (horizontal ? 30.0 : 36.0) : 42.0;
+    final entries = <Widget>[
+      for (int i = 0; i < items.length; i++) ...[
+        if (i > 0) SizedBox(width: horizontal ? 6 : 0, height: horizontal ? 0 : (compact ? 8 : 10)),
+        Semantics(
+          button: true,
+          label: items[i].label,
+          child: VPress(
+            tooltip: items[i].label,
+            onTap: dim.contains(i) ? null : () => onSelect(i),
+            child: SizedBox(
+              width: compact ? (horizontal ? 44 : 52) : 58,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: VMotion.fast,
+                    width: btnSize,
+                    height: btnSize,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: VHue.green.withValues(alpha: i == active ? 0.28 : 0.14),
+                      border: Border.all(
+                        color: VHue.green.withValues(alpha: i == active ? 0.68 : 0.32),
+                        width: i == active ? 0.95 : 0.6,
+                      ),
+                      boxShadow: i == active
+                          ? VShadow.emissive(
+                              VHue.green,
+                              intensity: 0.75,
+                            )
+                          : null,
+                    ),
+                    child: Icon(
+                      items[i].icon,
+                      size: compact ? (horizontal ? 15 : 18) : 20,
+                      color: dim.contains(i)
+                          ? const Color(0x59FFFFFF)
+                          : (i == active ? Colors.white : VHue.green),
+                    ),
+                  ),
+                  SizedBox(height: horizontal ? 2 : 3),
+                  Text(
+                    _shortLabel(items[i].label),
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: VType.caption(
+                      color: dim.contains(i)
+                          ? const Color(0x59FFFFFF)
+                          : (i == active ? VColors.textPrimary : VColors.textSecondary),
+                      weight: i == active ? FontWeight.w600 : FontWeight.w500,
+                    ).copyWith(fontSize: compact ? (horizontal ? 8.8 : 9.5) : 10.0),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ];
     return VGlass(
       material: VMaterial.elevated,
       radius: VRadius.full,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: compact ? 8 : 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            if (i > 0) SizedBox(height: compact ? 8 : 10),
-            Semantics(
-              button: true,
-              label: items[i].label,
-              child: VPress(
-                tooltip: items[i].label,
-                onTap: dim.contains(i) ? null : () => onSelect(i),
-                child: SizedBox(
-                  width: compact ? 44 : 54,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedContainer(
-                        duration: VMotion.fast,
-                        width: btnSize,
-                        height: btnSize,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: VHue.green.withValues(alpha: i == active ? 0.28 : 0.14),
-                          border: Border.all(
-                            color: VHue.green.withValues(alpha: i == active ? 0.68 : 0.32),
-                            width: i == active ? 0.95 : 0.6,
-                          ),
-                          boxShadow: i == active
-                              ? VShadow.emissive(
-                                  VHue.green,
-                                  intensity: 0.75,
-                                )
-                              : null,
-                        ),
-                        child: Icon(
-                          items[i].icon,
-                          size: compact ? 18 : 20,
-                          color: dim.contains(i)
-                              ? const Color(0x59FFFFFF)
-                              : (i == active ? Colors.white : VHue.green),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _shortLabel(items[i].label),
-                        maxLines: 1,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: VType.caption(
-                          color: dim.contains(i)
-                              ? const Color(0x59FFFFFF)
-                              : (i == active ? VColors.textPrimary : VColors.textSecondary),
-                          weight: i == active ? FontWeight.w600 : FontWeight.w500,
-                        ).copyWith(fontSize: compact ? 9.5 : 10.0),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontal ? 10 : (compact ? 5 : 7),
+        vertical: horizontal ? 5 : (compact ? 8 : 10),
       ),
+      child: horizontal
+          ? Row(mainAxisSize: MainAxisSize.min, children: entries)
+          : Column(mainAxisSize: MainAxisSize.min, children: entries),
     );
   }
 }

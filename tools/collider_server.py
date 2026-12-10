@@ -34,6 +34,20 @@ _history_mem = None
 _smartgen_mem = None
 
 
+def _cap_slice(seq, cap):
+    """Slices seq to cap when cap > 0; 0 or negative means Unlimited."""
+    lst = list(seq or [])
+    n = int(cap or 0)
+    return lst[:n] if n > 0 else lst
+
+
+def _cap_str(s, cap):
+    """Slices string s to cap chars when cap > 0; 0 or negative means Unlimited."""
+    txt = str(s or "")
+    n = int(cap or 0)
+    return txt[:n] if n > 0 else txt
+
+
 def setup(root, web, data, port, config):
     """Points the server at its folders, localhost_port, and configuration. Called once before serving."""
     global ROOT, WEB, DATA, PORT, FILES, THUMBS, IMAGINE, TUNNEL, HIST, SMARTGEN_FILE, CONFIG, _history_mem, _smartgen_mem
@@ -186,7 +200,7 @@ def _init_caches():
     _history_mem = raw_hist
     if dirty:
         try:
-            json.dump(_history_mem[:TUNING["history_kept"]], open(HIST, "w", encoding="utf-8"), ensure_ascii=False)
+            json.dump(_cap_slice(_history_mem, TUNING["history_kept"]), open(HIST, "w", encoding="utf-8"), ensure_ascii=False)
         except Exception:
             pass
 
@@ -401,8 +415,8 @@ DEPTH = {
              "in everyday words. End with a numbered source list."),
 }
 SEARCH = {"internet": ("basic", 5), "research": ("advanced", 8), "deep": ("advanced", 12)}
-MAX_TOKENS = {"chat": 900, "internet": 1200, "research": 2400, "deep": 4000}
-SOURCE_CHARS = {"internet": 1200, "research": 1200, "deep": 1200}
+MAX_TOKENS = {"chat": 0, "internet": 0, "research": 0, "deep": 0}
+SOURCE_CHARS = {"internet": 0, "research": 0, "deep": 0}
 
 _LEAK_RE = re.compile(
     r"(?im)^(let'?s\s+count\s+characters|wait,\s+the\s+prompt|begin\s+your\s+reply\s+with\s+one\s+line|"
@@ -507,7 +521,7 @@ def _search_once(query, depth, n, chars):
         return []
     try:
         r = post_json(row["api_endpoint_url"], {"api_key": row["api_key"].strip(), "query": query, "search_depth": depth, "max_results": n}, {}, TUNING["search_timeout"])
-        return [{"title": x.get("title", ""), "url": x.get("url", ""), "content": (x.get("content") or "")[:chars]}
+        return [{"title": x.get("title", ""), "url": x.get("url", ""), "content": _cap_str(x.get("content") or "", chars)}
                 for x in r.get("results", []) if x.get("url")]
     except Exception as e:
         print("search error", query[:60], e)
@@ -518,7 +532,7 @@ def web_search(query, mode, job=None):
     if mode not in SEARCH or not rows(search=True):
         return []
     depth, n = SEARCH[mode]
-    chars = SOURCE_CHARS.get(mode, 1200)
+    chars = SOURCE_CHARS.get(mode, 0)
     queries = [query]
     if job is not None:
         job["stage"] = "searching"
@@ -552,6 +566,21 @@ def _resolve_nim_model(model):
     return MODEL_ALIAS.get(model, model)
 
 
+def _model_payload(api_model, clean_msgs, max_tokens, temperature, stream=False):
+    payload = {
+        "model": api_model,
+        "messages": clean_msgs,
+        "temperature": temperature,
+        "chat_template_kwargs": THINK,
+    }
+    if stream:
+        payload["stream"] = True
+    # Omit max_tokens when <= 0 (Unlimited) so providers stream/return full native length.
+    if max_tokens and int(max_tokens) > 0:
+        payload["max_tokens"] = int(max_tokens)
+    return payload
+
+
 def call_model(model, messages, max_tokens, timeout=None):
     timeout = min(timeout or TUNING["answer_timeout"], 35)
     via = next((m.get("via") for m in ROSTER if m["id"] == model), "NVIDIA")
@@ -563,8 +592,8 @@ def call_model(model, messages, max_tokens, timeout=None):
         if not row:
             raise RuntimeError(f"no key for {via}")
         try:
-            r = post_json(row["api_endpoint_url"], {"model": api_model, "messages": clean_msgs, "max_tokens": max_tokens,
-                                                    "temperature": temperature_of(model), "chat_template_kwargs": THINK},
+            r = post_json(row["api_endpoint_url"],
+                          _model_payload(api_model, clean_msgs, max_tokens, temperature_of(model), stream=False),
                           {"Authorization": "Bearer " + row["api_key"].strip()}, timeout)
             msg = r["choices"][0]["message"]
             raw_txt = msg.get("content") or msg.get("reasoning_content") or ""
@@ -595,8 +624,7 @@ def stream_model(model, messages, max_tokens, on_text=None, timeout=None):
     row = next_row(via, search=False)
     if not row:
         raise RuntimeError(f"no key for {via}")
-    payload = {"model": api_model, "messages": _sanitize_messages(messages), "max_tokens": max_tokens,
-               "temperature": temperature_of(model), "stream": True, "chat_template_kwargs": THINK}
+    payload = _model_payload(api_model, _sanitize_messages(messages), max_tokens, temperature_of(model), stream=True)
     req = urllib.request.Request(row["api_endpoint_url"], data=json.dumps(payload).encode(), headers={
         "Content-Type": "application/json", "Accept": "text/event-stream", "Authorization": "Bearer " + row["api_key"].strip()})
     parts = []
@@ -672,7 +700,7 @@ def parse_json(text):
 
 
 def _agent(system, prompt, answers, tags, need_key):
-    body = "\n\n".join(f"{t}:\n{answers[mid][:TUNING['agent_answer_chars']]}" for t, mid in tags.items())
+    body = "\n\n".join(f"{t}:\n{_cap_str(answers[mid], TUNING['agent_answer_chars'])}" for t, mid in tags.items())
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": f"User's prompt:\n{prompt}\n\nResponse messages:\n\n{body}"}]
     fast_chain = ["nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"]
@@ -760,7 +788,7 @@ def _save_smartgen():
     if _smartgen_mem is None or not SMARTGEN_FILE:
         return
     try:
-        json.dump(_smartgen_mem[:TUNING["smartgen_kept"]], open(SMARTGEN_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+        json.dump(_cap_slice(_smartgen_mem, TUNING["smartgen_kept"]), open(SMARTGEN_FILE, "w", encoding="utf-8"), ensure_ascii=False)
     except Exception:
         pass
 
@@ -770,10 +798,10 @@ def _smartgen_agent(job):
     if _smartgen_mem is None:
         _smartgen_mem = []
     results = job.get("results") or {}
-    said = "\n\n".join(f"{LABEL.get(m, m)}:\n{(r.get('text') or '')[:TUNING['agent_answer_chars']]}"
+    said = "\n\n".join(f"{LABEL.get(m, m)}:\n{_cap_str(r.get('text') or '', TUNING['agent_answer_chars'])}"
                         for m, r in results.items() if r.get("status") == "done" and r.get("text"))
     have = "\n".join(f"- {c.get('id')}: {c.get('type') or 'card'} | {c.get('project') or ''} | {c.get('title') or ''}"
-                     for c in _smartgen_mem[:TUNING["smartgen_kept"]])
+                     for c in _cap_slice(_smartgen_mem, TUNING["smartgen_kept"]))
     user = f"Existing items:\n{have or '(none)'}\n\nUser's message:\n{job.get('prompt') or ''}\n\nResponses:\n\n{said}"
     msgs = [{"role": "system", "content": SMARTGEN_PROMPT + "\n\n" + SMARTGEN_FORMAT}, {"role": "user", "content": user}]
     for agent in AGENT_CHAIN:
@@ -811,7 +839,7 @@ def save_session(job):
         h = [s for s in h if s.get("id") != job["id"]]
         entry = {k: job.get(k) for k in ("id", "prompt", "mode", "created", "models", "results", "consensus", "sources")}
         h.insert(0, entry)
-        _history_mem = h[:TUNING["history_kept"]]
+        _history_mem = _cap_slice(h, TUNING["history_kept"])
         try:
             json.dump(_history_mem, open(HIST, "w", encoding="utf-8"), ensure_ascii=False)
         except Exception:
@@ -845,7 +873,7 @@ def run_job(job, prior_threads=None):
                 job["results"][mid].update(text=draft_clean(s).strip())
 
         try:
-            text = stream_model(mid, msgs, MAX_TOKENS.get(mode, 1200), drafted).strip()
+            text = stream_model(mid, msgs, MAX_TOKENS.get(mode, 0), drafted).strip()
             line = clean_line(self_essence_fallback(text))
             updated_thread = _sanitize_messages(history_msgs + [
                 {"role": "user", "content": prompt},
@@ -977,7 +1005,7 @@ def new_job(body):
         "consensus": {"summary": "", "score": "", "dissent": []},
         "save": body.get("autosave", True),
         "incognito": body.get("incognito", False),
-        "attachments": [str(a) for a in body.get("attachments", [])][:TUNING["attachments_max"]],
+        "attachments": _cap_slice([str(a) for a in body.get("attachments", [])], TUNING["attachments_max"]),
     }
     JOBS[job["id"]] = job
     threading.Thread(target=run_job, args=(job, prior_threads), daemon=True).start()
@@ -1141,23 +1169,23 @@ SILENCE = 45
 SMARTGEN_PROMPT = 'Smart Gen holds projects, tasks, reminders, memories, and artifacts.\nCreates the item when the conversation already contains it, unless that item exists for the same project, type, and model. A timed reminder also lands on the calendar.\nWhen ongoing conversation modifies facts/dates of an existing task or project, Smart Gen automatically updates existing records rather than duplicating.\nArtifacts, reminders, tasks, projects, and memories can be bidirectionally attached and embedded in any combination.'
 SMARTGEN_FORMAT = 'Reply with JSON only, in this shape, so the app can file it:\n{"create": [{"type": "project | task | reminder | memory | artifact", "title": "...", "content": "...", "due": "date and time, or empty", "project": "..."}],\n "update": [{"id": "an existing item\'s id", "title": "...", "content": "...", "due": "..."}]}\nThe existing items are listed with their ids. Empty lists when the conversation contains no item.'
 TUNING = {
-    "thinking_tokens": 4000,
+    "thinking_tokens": 0,
     "temperature": 0.4,
     "answer_timeout": 150,
     "retries": 2,
     "retry_wait": 1.5,
-    "reply_tokens": 1400,
-    "agent_answer_chars": 2200,
-    "agent_tokens": 2500,
-    "agent_backup_tokens": 9000,
+    "reply_tokens": 0,
+    "agent_answer_chars": 0,
+    "agent_tokens": 0,
+    "agent_backup_tokens": 0,
     "agent_timeout": 110,
     "search_timeout": 40,
     "browser_search_depth": "basic",
     "browser_search_results": 10,
     "browser_search_timeout": 30,
-    "attachments_max": 12,
-    "history_kept": 200,
-    "smartgen_kept": 100,
+    "attachments_max": 0,
+    "history_kept": 0,
+    "smartgen_kept": 0,
     "themes_refresh": 600,
 }
 
@@ -1203,46 +1231,46 @@ def settings_defaults():
             "logical_chain_json_format_instruction": CHAIN_FORMAT,
             "smartgen_task_extraction_instruction": SMARTGEN_PROMPT,
             "smartgen_json_format_instruction": SMARTGEN_FORMAT,
-            "agent_input_max_chars_per_model_response": 2200,
-            "primary_judge_max_output_tokens": 2500,
-            "fallback_judge_max_output_and_thinking_tokens": 9000,
+            "agent_input_max_chars_per_model_response": 0,
+            "primary_judge_max_output_tokens": 0,
+            "fallback_judge_max_output_and_thinking_tokens": 0,
             "judge_model_timeout_seconds": 110,
         },
         "prompt_modes_configuration": {
             "chat": {
                 "response_style_instruction": DEPTH["chat"],
-                "max_response_output_tokens": 900,
+                "max_response_output_tokens": 0,
                 "max_response_wait_timeout_seconds": 100,
             },
             "internet": {
                 "response_style_instruction": DEPTH["internet"],
                 "web_search_depth": "basic",
                 "web_sources_fetched_count": 5,
-                "max_chars_per_web_source_excerpt": 1200,
-                "max_response_output_tokens": 1200,
+                "max_chars_per_web_source_excerpt": 0,
+                "max_response_output_tokens": 0,
                 "max_response_wait_timeout_seconds": 120,
             },
             "research": {
                 "response_style_instruction": DEPTH["research"],
                 "web_search_depth": "advanced",
                 "web_sources_fetched_count": 8,
-                "max_chars_per_web_source_excerpt": 1200,
-                "max_response_output_tokens": 2400,
+                "max_chars_per_web_source_excerpt": 0,
+                "max_response_output_tokens": 0,
                 "max_response_wait_timeout_seconds": 180,
             },
             "deep": {
                 "response_style_instruction": DEPTH["deep"],
                 "web_search_depth": "advanced",
                 "web_sources_fetched_count": 12,
-                "max_chars_per_web_source_excerpt": 1200,
-                "max_response_output_tokens": 4000,
+                "max_chars_per_web_source_excerpt": 0,
+                "max_response_output_tokens": 0,
                 "max_response_wait_timeout_seconds": 240,
             },
         },
         "model_execution_and_stream_limits": {
             "default_model_temperature": 0.4,
-            "max_internal_thinking_tokens_per_model": 4000,
-            "max_followup_reply_output_tokens": 1400,
+            "max_internal_thinking_tokens_per_model": 0,
+            "max_followup_reply_output_tokens": 0,
             "max_stream_silence_stall_timeout_seconds": 45,
             "non_streaming_fallback_timeout_seconds": 150,
             "failed_request_max_retry_attempts": 2,
@@ -1253,9 +1281,9 @@ def settings_defaults():
             "browser_fallback_search_depth": "basic",
             "browser_fallback_search_max_results": 10,
             "browser_fallback_search_timeout_seconds": 30,
-            "max_attached_files_per_prompt": 12,
-            "max_saved_history_sessions": 200,
-            "max_saved_smartgen_items": 100,
+            "max_attached_files_per_prompt": 0,
+            "max_saved_history_sessions": 0,
+            "max_saved_smartgen_items": 0,
         },
         "discover_market_image_generation": dict(cimagine.DEFAULTS),
         "live_wallpaper_themes_and_store": {

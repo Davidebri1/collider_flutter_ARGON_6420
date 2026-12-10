@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../models/ticker_item.dart';
 import '../../../core/vision/vision_kit.dart';
 
-/// REQ-13 Global History Drawer — notes-list window (Vision OS Design System
-/// 417:8104 "All iCloud"): large title, recessed search capsule, rows with
-/// auto-named conversation title, one-line summary and relative time; edges fade into the glass.
+/// REQ-13 Global History Drawer — notes-list window with centered History header and left-aligned date groups.
 class HistoryDrawer extends StatefulWidget {
   final List<ConversationHistorySession> sessions;
   final Function(ConversationHistorySession session) onSelectSession;
@@ -35,32 +33,30 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
   Widget build(BuildContext context) {
     final q = _query.toLowerCase();
     final sessions = widget.sessions
-        .where((s) =>
-            q.isEmpty ||
-            autoNameConversationTitle(s.title, s.summary).toLowerCase().contains(q) ||
-            s.title.toLowerCase().contains(q) ||
-            s.summary.toLowerCase().contains(q))
+        .where((s) => q.isEmpty || s.title.toLowerCase().contains(q) || s.summary.toLowerCase().contains(q))
         .toList();
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        VScrim(onTap: widget.onClose, blur: false),
-        Align(
-          alignment: Alignment.center,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: VSpace.md),
-            child: VWindow(
-              title: 'History',
-              maxWidth: VOverlay.menuWidth(context),
-              maxHeight: (MediaQuery.sizeOf(context).height * 0.39).clamp(296.0, 336.0),
-              actions: [VCircleButton(icon: Icons.close_rounded, tooltip: 'Close', onTap: widget.onClose)],
-              child: HistorySessionList(
-                sessions: sessions,
-                searchController: _searchCtrl,
-                onQuery: (v) => setState(() => _query = v.trim()),
-                onSelect: widget.onSelectSession,
-                emptyText: '',
+        VScrim(onTap: widget.onClose),
+        SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(VSpace.md, VSpace.md, VSpace.md, 76),
+              child: VWindow(
+                title: 'Conversations',
+                centerTitle: true,
+                maxWidth: VOverlay.menuWidth(context),
+                maxHeight: VOverlay.menuMaxHeight(context),
+                actions: [VCircleButton(icon: Icons.close_rounded, tooltip: 'Close', onTap: widget.onClose)],
+                child: HistorySessionList(
+                  sessions: sessions,
+                  searchController: _searchCtrl,
+                  onQuery: (v) => setState(() => _query = v.trim()),
+                  onSelect: widget.onSelectSession,
+                  emptyText: _query.isEmpty ? 'No conversations yet' : 'No matching conversations',
+                ),
               ),
             ),
           ),
@@ -70,7 +66,7 @@ class _HistoryDrawerState extends State<HistoryDrawer> {
   }
 }
 
-/// Shared session list (global + local history): each conversation's auto-named title on one line and when it was.
+/// Shared session list (global + local history): each conversation's title on one line and when it was.
 class HistorySessionList extends StatelessWidget {
   final List<ConversationHistorySession> sessions;
   final TextEditingController searchController;
@@ -98,7 +94,6 @@ class HistorySessionList extends StatelessWidget {
         VSearchField(controller: searchController, hint: searchHint, onChanged: onQuery),
         const SizedBox(height: VSpace.xs),
         Flexible(
-          // PRD R21: Nothing listed is shown as nothing: no empty box when nothing matches.
           child: sessions.isEmpty ? const SizedBox.shrink() : HistoryRows(sessions: sessions, onSelect: onSelect),
         ),
       ],
@@ -106,7 +101,7 @@ class HistorySessionList extends StatelessWidget {
   }
 }
 
-/// Conversations under the day they belong to, as every chat app lists them: an auto-named title on one line, and when.
+/// Conversations under the day they belong to: a title on one line, and when.
 class HistoryRows extends StatelessWidget {
   final List<ConversationHistorySession> sessions;
   final ValueChanged<ConversationHistorySession> onSelect;
@@ -126,12 +121,11 @@ class HistoryRows extends StatelessWidget {
       if (g != group) {
         group = g;
         rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(6, rows.isEmpty ? 2 : 10, 6, 2),
+          padding: EdgeInsets.fromLTRB(6, rows.isEmpty ? 2 : 12, 6, 2),
           child: Text(g, style: VType.caption(color: VColors.textTertiary, weight: FontWeight.w600)),
         ));
       }
-      final displayTitle = autoNameConversationTitle(s.title, s.summary);
-      rows.add(VHistoryRow(title: displayTitle, onTap: () => onSelect(s)));
+      rows.add(VHistoryRow(title: s.title, onTap: () => onSelect(s)));
     }
     return EdgeFade(
       fadeHeight: 10,
@@ -140,13 +134,25 @@ class HistoryRows extends StatelessWidget {
   }
 }
 
-/// The History pane's list (history_pane.dart): conversations under their day, an auto-named title each, the one being
+/// The History pane's list (history_pane.dart): conversations under their day, a title each, the one being
 /// previewed lit. Scrolls within the pane.
 class VHistoryRowsGrouped extends StatelessWidget {
   final List<ConversationHistorySession> sessions;
   final String? selectedId;
   final ValueChanged<ConversationHistorySession> onSelect;
-  const VHistoryRowsGrouped({super.key, required this.sessions, required this.onSelect, this.selectedId});
+  final bool selectionMode;
+  final Set<String> selectedIds;
+  final ValueChanged<String>? onToggleSelect;
+
+  const VHistoryRowsGrouped({
+    super.key,
+    required this.sessions,
+    required this.onSelect,
+    this.selectedId,
+    this.selectionMode = false,
+    this.selectedIds = const {},
+    this.onToggleSelect,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -162,19 +168,35 @@ class VHistoryRowsGrouped extends StatelessWidget {
       if (g != group) {
         group = g;
         rows.add(Padding(
-          padding: EdgeInsets.fromLTRB(8, rows.isEmpty ? 2 : 8, 8, 2),
-          child: Text(g, style: VType.caption(color: VColors.textTertiary, weight: FontWeight.w600).copyWith(fontSize: 9.5)),
+          padding: EdgeInsets.fromLTRB(8, rows.isEmpty ? 2 : 6, 8, 1),
+          child: Text(g, style: VType.caption(color: VColors.textTertiary, weight: FontWeight.w600).copyWith(fontSize: 10.0)),
         ));
       }
-      final on = s.id == selectedId;
-      final displayTitle = autoNameConversationTitle(s.title, s.summary);
+      final on = selectionMode ? selectedIds.contains(s.id) : s.id == selectedId;
       rows.add(AnimatedContainer(
         duration: VMotion.fast,
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
         decoration: BoxDecoration(color: on ? VColors.fillActive : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-        child: VHistoryRow(title: displayTitle, onTap: () => onSelect(s)),
+        child: selectionMode
+            ? VPress(
+                onTap: () => onToggleSelect?.call(s.id),
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Icon(
+                        selectedIds.contains(s.id) ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        size: 15,
+                        color: selectedIds.contains(s.id) ? VColors.accentBlue : VColors.textTertiary,
+                      ),
+                    ),
+                    Expanded(child: VHistoryRow(title: s.title)),
+                  ],
+                ),
+              )
+            : VHistoryRow(title: s.title, onTap: () => onSelect(s)),
       ));
     }
-    return VFadeScroll(padding: const EdgeInsets.fromLTRB(2, 0, 2, 6), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows));
+    return VFadeScroll(padding: const EdgeInsets.fromLTRB(4, 0, 4, 6), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows));
   }
 }

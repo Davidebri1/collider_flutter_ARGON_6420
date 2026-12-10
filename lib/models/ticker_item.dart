@@ -1,8 +1,7 @@
 import 'model_def.dart';
 
-/// Generates a concise, scannable Auto-Named Conversation Title (3-6 words)
-/// from a user prompt and optional model summary. Used as the header in
-/// History line items, History preview headers, and Conversation Expanded Views.
+/// Generates a concise, scannable Auto-Named Conversation Title (up to 6 words)
+/// from a user prompt and optional summary, never ending on a dangling article/preposition.
 String autoNameConversationTitle(String prompt, [String summary = '']) {
   final raw = prompt.trim();
   if (raw.isEmpty) return 'New Conversation';
@@ -18,7 +17,7 @@ String autoNameConversationTitle(String prompt, [String summary = '']) {
       .replaceAll(RegExp(r'[\r\n]+'), ' ')
       .replaceFirst(
         RegExp(
-          r'^(please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|help\s+me\s+|explain\s+|tell\s+me\s+about\s+|what\s+is\s+|what\s+are\s+|how\s+do\s+i\s+|how\s+to\s+|write\s+a\s+|create\s+a\s+)',
+          r'^(please\s+|can\s+you\s+|could\s+you\s+|would\s+you\s+|help\s+me\s+|explain\s+|tell\s+me\s+about\s+|what\s+is\s+|what\s+are\s+|how\s+do\s+i\s+|how\s+to\s+|write\s+a\s+|create\s+a\s+|so\s+)',
           caseSensitive: false,
         ),
         '',
@@ -26,13 +25,23 @@ String autoNameConversationTitle(String prompt, [String summary = '']) {
       .replaceAll(RegExp(r'[?.!,;:]+$'), '')
       .trim();
   if (cleaned.isEmpty) cleaned = raw;
-  final words = cleaned.split(RegExp(r'\s+'));
-  final selected = words.length > 6 ? words.sublist(0, 6) : words;
+  final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  var takeCount = words.length > 6 ? 6 : words.length;
+  const danglingWords = {
+    'their', 'your', 'my', 'his', 'her', 'its', 'our', 'the', 'a', 'an',
+    'to', 'of', 'in', 'for', 'with', 'on', 'at', 'from', 'by', 'and', 'or', 'vs',
+  };
+  if (takeCount > 0 && words.length > takeCount) {
+    final lastClean = words[takeCount - 1].toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+    if (danglingWords.contains(lastClean)) {
+      takeCount += 1;
+    }
+  }
+  final selected = words.sublist(0, takeCount);
   const smallWords = {'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'vs'};
   final titled = <String>[];
   for (var i = 0; i < selected.length; i++) {
     final w = selected[i];
-    if (w.isEmpty) continue;
     final lw = w.toLowerCase();
     if (i > 0 && smallWords.contains(lw)) {
       titled.add(lw);
@@ -43,7 +52,7 @@ String autoNameConversationTitle(String prompt, [String summary = '']) {
     }
   }
   final out = titled.join(' ');
-  return out.length > 44 ? '${out.substring(0, 42).trim()}…' : out;
+  return out.length > 48 ? '${out.substring(0, 46).trim()}…' : out;
 }
 
 class TickerMessage {

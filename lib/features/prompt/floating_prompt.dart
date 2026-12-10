@@ -1,4 +1,4 @@
-// Collider composer.
+// Collider composer — shared across Home, ConversationView, HistoryPane, and Discover with isolated Drafts IDs.
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/api/collider_api.dart';
@@ -8,7 +8,22 @@ import '../../core/voice/voice.dart';
 
 class FloatingPrompt extends StatefulWidget {
   static final ValueNotifier<String?> attach = ValueNotifier(null);
+  static final Map<String, ValueNotifier<String?>> _attachById = {'composer': attach};
 
+  static void attachTo(String draftId, String path) {
+    (_attachById[draftId] ??= ValueNotifier<String?>(null)).value = path;
+  }
+
+  /// Unique Drafts key so each surface's text & attachments remain isolated.
+  final String draftId;
+
+  /// When true, omits the outer tuck chevron and redundant nested VGlass wrapper
+  /// so the exact same Composer (+ Options, Modes, Attach, Voice, Private, Chips)
+  /// fits natively inside panels like ConversationView, HistoryPane, and Discover.
+  final bool embedded;
+  final double? maxOptionsHeight;
+
+  final String hintText;
   final bool summoned;
   final bool busy;
   final AskMode mode;
@@ -27,14 +42,18 @@ class FloatingPrompt extends StatefulWidget {
 
   const FloatingPrompt({
     super.key,
-    required this.summoned,
+    this.draftId = 'composer',
+    this.embedded = false,
+    this.maxOptionsHeight,
+    this.hintText = 'Enter message',
+    this.summoned = true,
     required this.mode,
     required this.incognito,
     required this.onMode,
     required this.onIncognito,
     required this.onSubmitPrompt,
-    required this.onSummon,
-    required this.onTuck,
+    this.onSummon = _noop,
+    this.onTuck = _noop,
     this.busy = false,
     this.continuingTitle,
     this.onNewConversation,
@@ -43,26 +62,32 @@ class FloatingPrompt extends StatefulWidget {
     this.onMic,
   });
 
+  static void _noop() {}
+
   @override
   State<FloatingPrompt> createState() => _FloatingPromptState();
 }
 
 class _FloatingPromptState extends State<FloatingPrompt> {
-  final TextEditingController _ctrl = Drafts.text('composer');
+  late TextEditingController _ctrl = Drafts.text(widget.draftId);
   final FocusNode _focus = FocusNode();
-  final List<String> _files = Drafts.files('composer');
+  late List<String> _files = Drafts.files(widget.draftId);
   bool _options = false;
+  ValueNotifier<String?>? _attachListenable;
 
   @override
   void initState() {
     super.initState();
-    FloatingPrompt.attach.addListener(_attached);
+    _attachListenable = (FloatingPrompt._attachById[widget.draftId] ??= ValueNotifier<String?>(null))
+      ..addListener(_attached);
   }
 
   void _attached() {
-    final f = FloatingPrompt.attach.value;
+    final listenable = _attachListenable;
+    if (listenable == null) return;
+    final f = listenable.value;
     if (f == null) return;
-    FloatingPrompt.attach.value = null;
+    listenable.value = null;
     if (mounted && !_files.contains(f)) setState(() => _files.add(f));
     Drafts.touch();
   }
@@ -70,7 +95,15 @@ class _FloatingPromptState extends State<FloatingPrompt> {
   @override
   void didUpdateWidget(covariant FloatingPrompt old) {
     super.didUpdateWidget(old);
-    if (widget.summoned && !old.summoned) {
+    if (old.draftId != widget.draftId) {
+      _attachListenable?.removeListener(_attached);
+      _ctrl = Drafts.text(widget.draftId);
+      _files = Drafts.files(widget.draftId);
+      _options = false;
+      _attachListenable = (FloatingPrompt._attachById[widget.draftId] ??= ValueNotifier<String?>(null))
+        ..addListener(_attached);
+    }
+    if (!widget.embedded && widget.summoned && !old.summoned) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _focus.requestFocus());
     }
     if (!widget.summoned && old.summoned) _options = false;
@@ -78,16 +111,16 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
   @override
   void dispose() {
-    FloatingPrompt.attach.removeListener(_attached);
+    _attachListenable?.removeListener(_attached);
     _focus.dispose();
     super.dispose();
   }
 
   void _submit() {
     final text = _ctrl.text.trim();
-    if (text.isEmpty || widget.busy) return;
+    if ((text.isEmpty && _files.isEmpty) || widget.busy) return;
     widget.onSubmitPrompt(text, List.of(_files));
-    Drafts.sent('composer');
+    Drafts.sent(widget.draftId);
     setState(() => _options = false);
   }
 
@@ -107,6 +140,9 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      return _open(embedded: true);
+    }
     return GestureDetector(
       onVerticalDragEnd: (d) {
         final v = d.primaryVelocity ?? 0;
@@ -126,7 +162,7 @@ class _FloatingPromptState extends State<FloatingPrompt> {
             opacity: a,
             child: SlideTransition(position: Tween(begin: const Offset(0, 0.06), end: Offset.zero).animate(a), child: child),
           ),
-          child: widget.summoned ? _open() : _tucked(),
+          child: widget.summoned ? _open(embedded: false) : _tucked(),
         ),
       ),
     );
@@ -150,10 +186,10 @@ class _FloatingPromptState extends State<FloatingPrompt> {
     );
   }
 
-  Widget _open() {
+  Widget _open({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
     final chosen = <Widget>[
-      if (cont.isNotEmpty && widget.onNewConversation != null)
+      if (!embedded && cont.isNotEmpty && widget.onNewConversation != null)
         VChip(
           label: 'Continuing: ${cont.length > 22 ? "${cont.substring(0, 21)}…" : cont}  ×',
           selected: true,
@@ -174,15 +210,12 @@ class _FloatingPromptState extends State<FloatingPrompt> {
               Drafts.touch();
             }),
     ];
-    return VGlass(
-      key: const ValueKey('open'),
-      material: VMaterial.resting,
-      radius: 22,
-      padding: const EdgeInsets.fromLTRB(8, 3, 8, 7),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+
+    final inner = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!embedded)
           Center(
             child: VPress(
               onTap: widget.onTuck,
@@ -192,113 +225,158 @@ class _FloatingPromptState extends State<FloatingPrompt> {
               ),
             ),
           ),
-          AnimatedSize(
-            duration: VMotion.base,
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.bottomCenter,
-            child: _options ? _optionRows() : const SizedBox(width: double.infinity),
+        AnimatedSize(
+          duration: VMotion.base,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomCenter,
+          child: _options ? _optionRows(embedded: embedded) : const SizedBox(width: double.infinity),
+        ),
+        if (!_options && chosen.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Wrap(spacing: 5, runSpacing: 5, children: chosen),
           ),
-          if (!_options && chosen.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: Wrap(spacing: 5, runSpacing: 5, children: chosen),
+        if (!embedded) const SizedBox(height: 2),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            VCircleButton(
+              icon: _options ? Icons.close_rounded : Icons.add_rounded,
+              size: embedded ? 28 : 30,
+              selected: true,
+              tooltip: 'Options',
+              onTap: () => setState(() => _options = !_options),
             ),
-          const SizedBox(height: 2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              VCircleButton(
-                icon: _options ? Icons.close_rounded : Icons.add_rounded,
-                size: 30,
-                selected: true,
-                tooltip: 'Options',
-                onTap: () => setState(() => _options = !_options),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: VRecessed(
-                  radius: 16,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6.5),
-                          child: TextField(
-                            controller: _ctrl,
-                            focusNode: _focus,
-                            minLines: 1,
-                            maxLines: 4,
-                            cursorColor: VColors.textPrimary,
-                            textInputAction: TextInputAction.send,
-                            style: VType.callout(weight: FontWeight.w500).copyWith(fontSize: 11, height: 15 / 11),
-                            decoration: InputDecoration(
-                              hintText: 'Enter message',
-                              hintStyle: VType.callout(color: const Color(0x99FFFFFF), weight: FontWeight.w400)
-                                  .copyWith(fontSize: 11, height: 15 / 11),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                            onSubmitted: (_) => _submit(),
+            const SizedBox(width: 6),
+            Expanded(
+              child: VRecessed(
+                radius: 16,
+                padding: EdgeInsets.fromLTRB(embedded ? 11 : 12, 0, embedded ? 3 : 4, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: embedded ? 5.5 : 6.5),
+                        child: TextField(
+                          controller: _ctrl,
+                          focusNode: _focus,
+                          minLines: 1,
+                          maxLines: embedded ? 3 : 4,
+                          cursorColor: VColors.textPrimary,
+                          textInputAction: TextInputAction.send,
+                          style: VType.callout(weight: FontWeight.w500).copyWith(fontSize: 11, height: 15 / 11),
+                          decoration: InputDecoration(
+                            hintText: widget.hintText,
+                            hintStyle: VType.callout(color: const Color(0x99FFFFFF), weight: FontWeight.w400)
+                                .copyWith(fontSize: 11, height: 15 / 11),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
                           ),
+                          onSubmitted: (_) => _submit(),
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: widget.voice != null && widget.onMic != null
-                            ? _MicButton(
-                                phase: widget.voice!,
-                                busy: widget.busy,
-                                onTap: () => _ctrl.text.trim().isEmpty ? widget.onMic!() : _submit(),
-                              )
-                            : _SendButton(busy: widget.busy, onTap: _submit),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: widget.voice != null && widget.onMic != null
+                          ? _MicButton(
+                              phase: widget.voice!,
+                              busy: widget.busy,
+                              onTap: () => _ctrl.text.trim().isEmpty ? widget.onMic!() : _submit(),
+                            )
+                          : _SendButton(busy: widget.busy, onTap: _submit),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    if (embedded) {
+      return inner;
+    }
+
+    return VGlass(
+      key: const ValueKey('open'),
+      material: VMaterial.resting,
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(8, 3, 8, 7),
+      child: inner,
     );
   }
 
-  Widget _optionRows() {
+  Widget _optionRows({required bool embedded}) {
     final cont = widget.continuingTitle?.trim() ?? '';
+    final rowH = embedded ? 19.5 : 28.0;
+    final col = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (cont.isNotEmpty && widget.onNewConversation != null)
+          _Option(
+            icon: Icons.add_comment_outlined,
+            label: 'New Conversation',
+            height: rowH,
+            onTap: () {
+              setState(() => _options = false);
+              widget.onNewConversation?.call();
+            },
+          ),
+        _Option(icon: Icons.attach_file_rounded, label: 'Attach', height: rowH, onTap: _attach),
+        for (final m in AskMode.values.where((m) => m != AskMode.chat))
+          _Option(
+            icon: m.icon,
+            label: m.label,
+            height: rowH,
+            on: widget.mode == m,
+            onTap: () => widget.onMode(widget.mode == m ? AskMode.chat : m),
+          ),
+        if (widget.onVoiceChat != null && Voice.instance.supported)
+          _Option(
+            icon: Icons.mic_rounded,
+            label: 'Voice Chat',
+            height: rowH,
+            on: widget.voice != null,
+            onTap: () {
+              setState(() => _options = false);
+              widget.onVoiceChat!(widget.voice == null);
+            },
+          ),
+        _Option(
+          icon: Icons.visibility_off_outlined,
+          label: 'Private',
+          height: rowH,
+          on: widget.incognito,
+          onTap: () => widget.onIncognito(!widget.incognito),
+        ),
+      ],
+    );
+
+    if (embedded) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        constraints: BoxConstraints(maxHeight: widget.maxOptionsHeight ?? 132),
+        decoration: BoxDecoration(
+          color: const Color(0x38000000),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0x24FFFFFF), width: 0.6),
+        ),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.all(3),
+          child: col,
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (cont.isNotEmpty && widget.onNewConversation != null)
-            _Option(
-              icon: Icons.add_comment_outlined,
-              label: 'New Conversation',
-              onTap: () {
-                setState(() => _options = false);
-                widget.onNewConversation?.call();
-              },
-            ),
-          _Option(icon: Icons.attach_file_rounded, label: 'Attach', onTap: _attach),
-          for (final m in AskMode.values.where((m) => m != AskMode.chat))
-            _Option(icon: m.icon, label: m.label, on: widget.mode == m, onTap: () => widget.onMode(widget.mode == m ? AskMode.chat : m)),
-          if (widget.onVoiceChat != null && Voice.instance.supported)
-            _Option(
-              icon: Icons.mic_rounded,
-              label: 'Voice Chat',
-              on: widget.voice != null,
-              onTap: () {
-                setState(() => _options = false);
-                widget.onVoiceChat!(widget.voice == null);
-              },
-            ),
-          _Option(icon: Icons.visibility_off_outlined, label: 'Private', on: widget.incognito, onTap: () => widget.onIncognito(!widget.incognito)),
-        ],
-      ),
+      child: col,
     );
   }
 }
@@ -306,28 +384,36 @@ class _FloatingPromptState extends State<FloatingPrompt> {
 class _Option extends StatelessWidget {
   final IconData icon;
   final String label;
+  final double height;
   final bool on;
   final VoidCallback onTap;
-  const _Option({required this.icon, required this.label, required this.onTap, this.on = false});
+  const _Option({required this.icon, required this.label, required this.onTap, this.on = false, this.height = 28});
 
   @override
   Widget build(BuildContext context) {
+    final compact = height < 22;
     return VPress(
       onTap: onTap,
       child: AnimatedContainer(
         duration: VMotion.fast,
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
         decoration: BoxDecoration(
           color: on ? const Color(0x24FFFFFF) : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(compact ? 8 : 10),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: vHueFor(icon) ?? (on ? VColors.textPrimary : VColors.textSecondary)),
-            const SizedBox(width: 10),
-            Expanded(child: Text(label, maxLines: 1, style: VType.callout(weight: FontWeight.w500))),
-            if (on) const Icon(Icons.check_rounded, size: 16, color: VColors.textPrimary),
+            Icon(icon, size: compact ? 13 : 15, color: vHueFor(icon) ?? (on ? VColors.textPrimary : VColors.textSecondary)),
+            SizedBox(width: compact ? 7 : 9),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                style: compact ? VType.callout(weight: FontWeight.w500).copyWith(fontSize: 10.5, height: 1.2) : VType.callout(weight: FontWeight.w500),
+              ),
+            ),
+            if (on) Icon(Icons.check_rounded, size: compact ? 13 : 15, color: VColors.textPrimary),
           ],
         ),
       ),
