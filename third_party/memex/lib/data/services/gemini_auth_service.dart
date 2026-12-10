@@ -13,7 +13,7 @@ import 'package:memex/utils/user_storage.dart';
 
 /// Google OAuth constants (from Gemini CLI)
 const _clientId =
-    'REDACTED_SECRET';
+    '681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j.apps.googleusercontent.com';
 // Upstream carries a literal Google OAuth client secret here. It is not
 // carried in this vendored copy: GitHub secret scanning refuses any push
 // that contains one. Supply it at build time instead:
