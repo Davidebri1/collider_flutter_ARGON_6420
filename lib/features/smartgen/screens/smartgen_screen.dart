@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:collider_flutter/core/animation/spatial_motion.dart';
 import 'package:collider_flutter/core/theme/app_fonts.dart';
+import '../controllers/appflowy_smartgen_bridge.dart';
 import '../models/smartgen_models.dart';
 import '../state/smartgen_store.dart';
 import '../theme/smartgen_glass.dart';
@@ -27,12 +29,16 @@ class SmartGenScreen extends StatefulWidget {
   final VoidCallback onClose;
   final bool isPro;
   final bool isElite;
+  final String externalSearchQuery;
+  final String? externalHighlightCardId;
 
   const SmartGenScreen({
     super.key,
     required this.onClose,
     this.isPro = false,
     this.isElite = false,
+    this.externalSearchQuery = '',
+    this.externalHighlightCardId,
   });
 
   @override
@@ -67,6 +73,29 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
   final Set<String> _selectedIds = {};
   String? _highlightCardId;
   bool _statsOpen = false;
+  AppFlowySmartGenBridge? _appFlowyBridge;
+
+  void _ensureBridge() {
+    final bid = _store.activeBoard?.id;
+    if (bid == null) return;
+    if (_appFlowyBridge?.boardId != bid) {
+      _appFlowyBridge?.dispose();
+      _appFlowyBridge = AppFlowySmartGenBridge(store: _store, boardId: bid);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SmartGenScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.externalSearchQuery != oldWidget.externalSearchQuery) {
+      _searchQuery = widget.externalSearchQuery;
+      _appFlowyBridge?.sync(query: _searchQuery);
+    }
+    if (widget.externalHighlightCardId != oldWidget.externalHighlightCardId &&
+        widget.externalHighlightCardId != null) {
+      _highlightCardId = widget.externalHighlightCardId;
+    }
+  }
 
   @override
   void initState() {
@@ -101,12 +130,16 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
           _store.changeBoardTemplate(active.id, tpl.id);
         }
       }
-      if (mounted) setState(() => _ready = true);
+      if (mounted) {
+        _ensureBridge();
+        setState(() => _ready = true);
+      }
     });
   }
 
   @override
   void dispose() {
+    _appFlowyBridge?.dispose();
     _store.removeListener(_onStoreChanged);
     super.dispose();
   }
@@ -176,14 +209,20 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
   Widget build(BuildContext context) {
     // On narrow (phone) viewports the component drawer is a slide-over that
     // floats above the board — side-by-side would crush the board to a sliver.
-    final narrow = MediaQuery.of(context).size.width < 600;
+    final size = MediaQuery.of(context).size;
+    final narrow = size.width < 600;
     final drawerOverlay = _drawerKind != null && narrow;
-    return Container(
-      color: Colors.black.withValues(alpha: 0.45),
-      child: SafeArea(
+    final winW = narrow ? (size.width - 52).clamp(290.0, 352.0) : (size.width - 48).clamp(520.0, 960.0);
+    final winH = narrow ? (size.height * 0.62).clamp(390.0, 520.0) : (size.height * 0.72).clamp(440.0, 680.0);
+    return SafeArea(
+      bottom: false,
+      child: Center(
         child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: GlassPanel.window(
+          padding: const EdgeInsets.only(top: 16),
+          child: SizedBox(
+            width: winW,
+            height: winH,
+            child: GlassPanel.window(
             child: Stack(
               children: [
                 Row(
@@ -251,7 +290,7 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 96,
+                    bottom: 14,
                     child: Center(
                       child: SGFilterBar(
                         value: _cardFilter,
@@ -278,6 +317,7 @@ class _SmartGenScreenState extends State<SmartGenScreen> {
                 // or action ribbons, never in a second dock.
               ],
             ),
+          ).animateWindowEntrance(context),
           ),
         ),
       ),

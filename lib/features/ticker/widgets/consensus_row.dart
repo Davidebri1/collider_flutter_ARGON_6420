@@ -25,8 +25,8 @@ class ConsensusRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final score = agreementRatio.replaceAll('Consensus', '').trim();
     final m = RegExp(r'^(\d+)\s*/\s*(\d+)$').firstMatch(score);
-    final double? agree = m == null || int.parse(m.group(2)!) == 0 ? null : int.parse(m.group(1)!) / int.parse(m.group(2)!);
-    final Color ink = agree == null ? VColors.textTertiary : HSVColor.fromAHSV(1, 120 * agree.clamp(0.0, 1.0), 0.6, 1).toColor();
+    final bool hasRatio = m != null && int.parse(m.group(2)!) > 0;
+    const Color neutralInk = VColors.textPrimary;
     return VPress(
       onTap: onTap ?? onGenerateConsensus,
       child: Container(
@@ -34,20 +34,33 @@ class ConsensusRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
         child: SizedBox(
           width: double.infinity,
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(
-                text: agree == null ? '–/–' : score,
-                style: VType.caption(color: ink, weight: FontWeight.w700).copyWith(fontSize: 10.5, height: 1.28),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                margin: const EdgeInsets.only(right: 7, top: 1),
+                decoration: BoxDecoration(
+                  color: const Color(0x1EFFFFFF),
+                  borderRadius: BorderRadius.circular(VRadius.full),
+                  border: Border.all(color: const Color(0x2EFFFFFF), width: 0.6),
+                ),
+                child: Text(
+                  hasRatio ? score : '–/–',
+                  style: VType.caption(color: hasRatio ? neutralInk : VColors.textTertiary, weight: FontWeight.w600)
+                      .copyWith(fontSize: 10, height: 1.2),
+                ),
               ),
               if (summary.isNotEmpty)
-                TextSpan(
-                  text: '  $summary',
-                  style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary, fontSize: 10.5, height: 1.28),
+                Expanded(
+                  child: Text(
+                    summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: VOneLine.rowStyle.copyWith(color: VColors.textPrimary, fontSize: 10.5, height: 1.28),
+                  ),
                 ),
-            ]),
-            maxLines: 3,
-            overflow: TextOverflow.ellipsis,
+            ],
           ),
         ),
       ),

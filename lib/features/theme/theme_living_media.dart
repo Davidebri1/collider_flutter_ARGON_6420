@@ -1,11 +1,45 @@
 import 'dart:ui' as ui show Image;
 import 'dart:ui' show ImageFilter;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 import '../../models/theme_def.dart';
 import '../../core/media/live_frames.dart';
 import '../../core/media/theme_blur_cache.dart';
+import '../../core/media/media_blur.dart';
+import 'package:flutter/foundation.dart';
+
+/// Renders a decoded [ui.Image] at native sharpness: fits completely without cropping when
+/// aspect ratios diverge, seamlessly blending into an optical atmospheric extension fill so the
+/// viewport is filled with zero stretching and zero loss of composition.
+class NativeStageFrame extends StatelessWidget {
+  final ui.Image image;
+  final BoxFit fit;
+  final FilterQuality filterQuality;
+  final bool adaptiveStageFit;
+
+  const NativeStageFrame({
+    super.key,
+    required this.image,
+    this.fit = BoxFit.cover,
+    this.filterQuality = FilterQuality.high,
+    this.adaptiveStageFit = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final resolvedFit = adaptiveStageFit ? BoxFit.contain : fit;
+    return ColoredBox(
+      color: const Color(0xFF07080B),
+      child: RawImage(
+        image: image,
+        fit: resolvedFit,
+        width: double.infinity,
+        height: double.infinity,
+        filterQuality: filterQuality,
+      ),
+    );
+  }
+}
 
 /// Still poster for CoverFlow thumbs & backdrops, backed by [ThemeBlurCache] for 0ms synchronous hits.
 class ThemePosterImage extends StatefulWidget {
@@ -13,6 +47,7 @@ class ThemePosterImage extends StatefulWidget {
   final BoxFit fit;
   final FilterQuality filterQuality;
   final Widget? placeholder;
+  final bool adaptiveStageFit;
 
   const ThemePosterImage({
     super.key,
@@ -20,6 +55,7 @@ class ThemePosterImage extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.filterQuality = FilterQuality.high,
     this.placeholder,
+    this.adaptiveStageFit = false,
   });
 
   @override
@@ -45,47 +81,54 @@ class _ThemePosterImageState extends State<ThemePosterImage> {
 
   @override
   Widget build(BuildContext context) {
-    final cached = ThemeBlurCache.instance.posterOf(widget.theme.assetPath);
-    if (cached != null) {
-      return RawImage(
-        image: cached,
-        fit: widget.fit,
-        width: double.infinity,
-        height: double.infinity,
-        filterQuality: widget.filterQuality,
-      );
-    }
-    if (widget.theme.assetPath.startsWith('http')) {
-      return Image.network(
-        widget.theme.assetPath,
-        fit: widget.fit,
-        width: double.infinity,
-        height: double.infinity,
-        gaplessPlayback: true,
-        filterQuality: widget.filterQuality,
-        frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
-        errorBuilder: (_, __, ___) =>
-            widget.placeholder ??
-            Container(
-              color: const Color(0xFF1A1B22),
-              child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
-            ),
-      );
-    }
-    return Image.asset(
-      widget.theme.assetPath,
-      fit: widget.fit,
-      width: double.infinity,
-      height: double.infinity,
-      gaplessPlayback: true,
-      filterQuality: widget.filterQuality,
-      frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
-      errorBuilder: (_, __, ___) =>
-          widget.placeholder ??
-          Container(
-            color: const Color(0xFF1A1B22),
-            child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
-          ),
+    return ListenableBuilder(
+      listenable: ThemeBlurCache.instance,
+      builder: (context, _) {
+        final cached = ThemeBlurCache.instance.posterOf(widget.theme.assetPath);
+        if (cached != null) {
+          return NativeStageFrame(
+            image: cached,
+            fit: widget.fit,
+            filterQuality: widget.filterQuality,
+            adaptiveStageFit: widget.adaptiveStageFit,
+          );
+        }
+        final resolvedFit = widget.adaptiveStageFit ? BoxFit.contain : widget.fit;
+        final net = widget.theme.assetPath.startsWith('http');
+        final rawChild = net
+            ? Image.network(
+                widget.theme.assetPath,
+                fit: resolvedFit,
+                width: double.infinity,
+                height: double.infinity,
+                gaplessPlayback: true,
+                filterQuality: widget.filterQuality,
+                frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
+                errorBuilder: (_, __, ___) =>
+                    widget.placeholder ??
+                    Container(
+                      color: const Color(0xFF1A1B22),
+                      child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
+                    ),
+              )
+            : Image.asset(
+                widget.theme.assetPath,
+                fit: resolvedFit,
+                width: double.infinity,
+                height: double.infinity,
+                gaplessPlayback: true,
+                filterQuality: widget.filterQuality,
+                frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
+                errorBuilder: (_, __, ___) =>
+                    widget.placeholder ??
+                    Container(
+                      color: const Color(0xFF1A1B22),
+                      child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
+                    ),
+              );
+        if (!widget.adaptiveStageFit) return rawChild;
+        return ColoredBox(color: const Color(0xFF07080B), child: rawChild);
+      },
     );
   }
 }
@@ -203,6 +246,7 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
     super.initState();
     _boot();
     PremiumAmbient.playing.addListener(_follow);
+    MediaBlur.enabled.addListener(_applyBlurState);
   }
 
   @override
@@ -234,20 +278,45 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   void _follow() {
     final f = _frames;
     if (f == null) return;
-    PremiumAmbient.playing.value ? f.play() : f.pause();
+    final shouldPlay = PremiumAmbient.playing.value && !MediaBlur.enabled.value;
+    shouldPlay ? f.play() : f.pause();
+  }
+
+  /// Blur is a switch, not a layer: when it is on the wallpaper stops being processed
+  /// and the last frame becomes a still snapshot that one blur pass is drawn over.
+  void _applyBlurState() {
+    final blurred = MediaBlur.enabled.value;
+    final f = _frames;
+    if (f != null) {
+      blurred ? f.pause() : f.play();
+      return;
+    }
+    final c = _controller;
+    if (c == null) return;
+    if (blurred) {
+      c.pause();
+    } else if (c.value.isInitialized) {
+      c.play();
+    }
   }
 
   Future<void> _boot() async {
-    if (widget.theme.assetPath.isNotEmpty) {
+    final path = widget.theme.videoPath;
+    final hasVideo = widget.preferVideo && path != null && path.isNotEmpty;
+    if (!hasVideo && widget.theme.assetPath.isNotEmpty) {
       ThemeBlurCache.instance.ensureAllPresets(widget.theme.assetPath);
     }
-    final path = widget.theme.videoPath;
-    if (!widget.preferVideo || path == null || path.isEmpty) {
+    if (!hasVideo) {
       if (mounted) setState(() => _ready = false);
       return;
     }
-    if (widget.builderAmbient) {
-      _frames = LiveFrames(themeMediaUrl(path), width: 540, fps: 18, wantAmbient: true);
+    if (widget.builderAmbient || kIsWeb) {
+      _frames = LiveFrames(
+        themeMediaUrl(path),
+        width: 540,
+        fps: widget.builderAmbient ? 18 : 20,
+        wantAmbient: widget.builderAmbient,
+      );
       _follow();
       if (mounted) setState(() {});
       return;
@@ -283,49 +352,96 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   @override
   void dispose() {
     PremiumAmbient.playing.removeListener(_follow);
+    MediaBlur.enabled.removeListener(_applyBlurState);
     _detachCurrent(wasAmbient: widget.builderAmbient, disposePoolIfPoster: true);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final path = widget.theme.videoPath;
+    final hasVideo = widget.preferVideo && path != null && path.isNotEmpty;
     if (widget.builderAmbient) {
-      final posterFallback = CachedThemeSurface(
-        assetPath: widget.theme.assetPath,
-        preset: ThemeBlurPreset.ambient,
-        placeholder: const ColoredBox(color: Colors.black),
-      );
       final f = _frames;
-      if (f == null) return posterFallback;
+      if (f != null) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ValueListenableBuilder<ui.Image?>(
+              valueListenable: f.ambientFrame,
+              builder: (_, img, __) {
+                if (img != null) {
+                  return RepaintBoundary(
+                    child: BuilderAmbientFilter.wrapLowResAmbient(
+                      RawImage(
+                        image: img,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        filterQuality: FilterQuality.low,
+                      ),
+                    ),
+                  );
+                }
+                return const ColoredBox(color: Color(0xFF05070C));
+              },
+            ),
+            const IgnorePointer(child: ColoredBox(color: Color(0x78030508))),
+          ],
+        );
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          CachedThemeSurface(
+            assetPath: widget.theme.assetPath,
+            preset: ThemeBlurPreset.ambient,
+            placeholder: const ColoredBox(color: Colors.black),
+          ),
+          const IgnorePointer(child: ColoredBox(color: Color(0x78030508))),
+        ],
+      );
+    }
+    final f = _frames;
+    if (kIsWeb && hasVideo && f != null) {
       return ValueListenableBuilder<ui.Image?>(
-        valueListenable: f.ambientFrame,
+        valueListenable: f.frame,
         builder: (_, img, __) {
-          if (img != null) {
-            return RepaintBoundary(
-              child: BuilderAmbientFilter.wrapLowResAmbient(
-                RawImage(
-                  image: img,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  filterQuality: FilterQuality.low,
-                ),
-              ),
-            );
-          }
-          return posterFallback;
+          if (img == null) return const ColoredBox(color: Color(0xFF05070C));
+          final stage = NativeStageFrame(
+            image: img,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.high,
+            adaptiveStageFit: false,
+          );
+          // Blur is a switch, not a layer: the frames are paused, so this is one
+          // blur pass over a still snapshot and nothing keeps decoding.
+          if (!MediaBlur.enabled.value) return stage;
+          return RepaintBoundary(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
+              child: stage,
+            ),
+          );
         },
       );
     }
     final c = _controller;
     if (_ready && c != null && c.value.isInitialized) {
-      return FittedBox(
-        fit: BoxFit.cover,
+      final Widget vid = FittedBox(
+        fit: BoxFit.fill,
         clipBehavior: Clip.hardEdge,
         child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
       );
+      if (!MediaBlur.enabled.value) return vid;
+      return RepaintBoundary(
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
+          child: vid,
+        ),
+      );
     }
-    return ThemePosterImage(theme: widget.theme, filterQuality: FilterQuality.high);
+    return ThemePosterImage(theme: widget.theme, fit: BoxFit.fill, filterQuality: FilterQuality.high, adaptiveStageFit: false);
   }
 }
 

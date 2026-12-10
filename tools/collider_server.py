@@ -251,28 +251,29 @@ def next_row(name=None, search=None):
         return rs[_turn[k]]
 
 
-# Built-in Ticker Response Models
+# Built-in Diverse Multi-Provider Response Models
 DEFAULT_TICKER_MODELS = [
+    {"id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large 4", "short": "ML4", "provider": "Mistral", "via": "NVIDIA", "color": "#FB923C"},
+    {"id": "minimaxai/minimax-m3.1-flash", "label": "MiniMax M3.1 Flash", "short": "MM31", "provider": "MiniMax", "via": "NVIDIA", "color": "#F472B6"},
+    {"id": "google/gemma-4-31b-it", "label": "Gemma 4 31B", "short": "G4", "provider": "Google", "via": "NVIDIA", "color": "#FBBF24"},
+    {"id": "meta/llama-3.2-90b-vision-instruct", "label": "Llama 3.2 90B Vision", "short": "L90", "provider": "Meta", "via": "NVIDIA", "color": "#A78BFA"},
+    {"id": "deepseek-ai/deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash", "short": "DS4", "provider": "DeepSeek", "via": "NVIDIA", "color": "#38BDF8"},
+    {"id": "z-ai/glm-5.3", "label": "GLM 5.3", "short": "GLM", "provider": "Z.ai", "via": "NVIDIA", "color": "#60A5FA"},
     {"id": "nvidia/nemotron-3.5-bolt-e4b", "label": "Nemotron 3.5 Bolt", "short": "NBLT", "provider": "NVIDIA", "via": "NVIDIA", "color": "#76B900"},
     {"id": "nvidia/nemotron-3.5-super-vl-120b-a12b", "label": "Nemotron 3.5 Super", "short": "N35S", "provider": "NVIDIA", "via": "NVIDIA", "color": "#22C55E"},
     {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "label": "Nemotron 3 Nano", "short": "N3N", "provider": "NVIDIA", "via": "NVIDIA", "color": "#34D399"},
     {"id": "nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra", "short": "NU3", "provider": "NVIDIA", "via": "NVIDIA", "color": "#4ADE80"},
-    {"id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large 4", "short": "ML4", "provider": "Mistral", "via": "NVIDIA", "color": "#FB923C"},
-    {"id": "minimaxai/minimax-m3.1-flash", "label": "MiniMax M3.1 Flash", "short": "MM31", "provider": "MiniMax", "via": "NVIDIA", "color": "#F472B6"},
     {"id": "nvidia/nemotron-3-nano-30b-a3b", "label": "Nemotron 3 Nano 30B", "short": "NN30", "provider": "NVIDIA", "via": "NVIDIA", "color": "#10B981"},
     {"id": "nvidia/nemotron-3-super-120b-a12b", "label": "Nemotron 3 Super", "short": "NS3", "provider": "NVIDIA", "via": "NVIDIA", "color": "#76B900"},
     {"id": "nvidia/nemotron-3.5-lightning-30b-a3b", "label": "Nemotron 3.5 Lightning", "short": "NL35", "provider": "NVIDIA", "via": "NVIDIA", "color": "#A3E635"},
-    {"id": "z-ai/glm-5.3", "label": "GLM 5.3", "short": "GLM", "provider": "Z.ai", "via": "NVIDIA", "color": "#60A5FA"},
     {"id": "z-ai/glm-5.3-flash", "label": "GLM 5.3 Flash", "short": "GLMF", "provider": "Z.ai", "via": "NVIDIA", "color": "#93C5FD"},
-    {"id": "google/gemma-4-31b-it", "label": "Gemma 4 31B", "short": "G4", "provider": "Google", "via": "NVIDIA", "color": "#FBBF24"},
     {"id": "openai/gpt-oss-20b", "label": "GPT OSS 20B", "short": "OSS", "provider": "OpenAI", "via": "NVIDIA", "color": "#34D399"},
     {"id": "meta/muse-glimmer-30b", "label": "Muse Glimmer 30B", "short": "MG", "provider": "Meta", "via": "NVIDIA", "color": "#818CF8"},
-    {"id": "deepseek-ai/deepseek-v4.1-flash", "label": "DeepSeek V4.1 Flash", "short": "DS4", "provider": "DeepSeek", "via": "NVIDIA", "color": "#38BDF8"},
-    {"id": "meta/llama-3.2-90b-vision-instruct", "label": "Llama 3.2 90B Vision", "short": "L90", "provider": "Meta", "via": "NVIDIA", "color": "#A78BFA"},
     {"id": "meta/llama-3.2-11b-vision-instruct", "label": "Llama 3.2 11B Vision", "short": "L11", "provider": "Meta", "via": "NVIDIA", "color": "#C4B5FD"},
 ]
 ROSTER = [dict(m) for m in DEFAULT_TICKER_MODELS]
 CONSENSUS_AGENT = "google/gemma-4-31b-it"
+STARTING_THEME_ID = "starbridge"
 LABEL = {m["id"]: m["label"] for m in ROSTER}
 _BUILT_IN = len(ROSTER)
 _COLORS = ["#F59E0B", "#EC4899", "#14B8A6", "#8B5CF6", "#EF4444", "#22D3EE", "#84CC16", "#F97316"]
@@ -550,15 +551,8 @@ def web_search(query, mode, job=None):
 THINK = {"enable_thinking": False, "thinking": False}
 
 MODEL_ALIAS = {
-    "nvidia/nemotron-3-super-120b-a12b": "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "nvidia/nemotron-3.5-lightning": "nvidia/nemotron-3.5-lightning-30b-a3b",
     "nvidia/nemotron-3-ultra": "nvidia/nemotron-3-ultra-550b-a55b",
-    "z-ai/glm-5.3": "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    "z-ai/glm-5.3-flash": "nvidia/nemotron-3.5-bolt-e4b",
-    "google/gemma-4-31b-it": "google/diffusiongemma-26b-a4b-it",
-    "openai/gpt-oss-20b": "poolside/laguna-xs-2.1",
-    "deepseek-ai/deepseek-v4.1-flash": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-    "meta/llama-3.2-11b-vision-instruct": "meta/llama-3.2-90b-vision-instruct",
 }
 
 
@@ -671,7 +665,7 @@ def sources_block(sources):
 
 
 # ---------------- Consensus & Smart Gen Agents ----------------
-AGENT_CHAIN = [CONSENSUS_AGENT, "nvidia/nemotron-3-super-120b-a12b", "z-ai/glm-5.3"]
+AGENT_CHAIN = [CONSENSUS_AGENT, "mistralai/mistral-large-4-1t-a52b", "minimaxai/minimax-m3.1-flash"]
 AGENT_PROMPT = "Inputs:\n-User's prompt\n-response messages\n\nFrom this\nFill the following fields:\nConsensus Ratio: number of responses with the same sentiment / number of total responses\nConsensus Summary: For each response message, use the prompt message to derive need and message intent. This will simplify each message to its base minimal distinction/sentiment; this is the actionable portion of the message. Resolve democratically by counting the number of duplicates of each unique sentiment. The sentiment with the biggest count is the consensus summary verbatim.\n\nIn the table, indicate which responses are grouped with which sentiments, and indicate the consensus sentiment\n\nAccuracy and confidence and all subjective interpretations of a response are irrelevant. You are only recording reality, not advising. This is what makes this objectively valuable and universally desired.\n\nRecap:\n\nProvide the following:\nConsensus Ratio\nConsensus Summary, as derived (unique actionable takeaway, sentiment, point, intent, summary)"
 CHAIN_PROMPT = 'Inputs:\n-User\'s prompt\n-response messages\n\nFor each response:\nCalculate, from the full response text and its service to the observed need, the depth (aka length) of the logical chain in the message. This count should include explicit and implicit logical chains. Explicit logical chains are all sequential clarifications/simplifications. They extend logic, not activity. And they serve the purpose by providing capability and independence to the prompter. Accuracy (not precision) never becomes a factor, as logic is independent of facts. In fact, logic forms facts. It can never be wrong or even evaluated on such. Only facts can, trivia.\n\n1. Logical chain: If you fall, THEN it\'s not your fault\n2. Not a logical chain: If you fall, THEN you can file a claim\n\n1 is a clarification of meaning and drives understanding and decision-making. 2 is giving instruction, which provides only procedure, not logic. No decision-making or simplification is offered.\n\nImplicit logical chains count as well. These are definitions, statements, stories, or any narrative element that directly support a logical conclusion. They can be evidentiary after the fact. Or preemptive, before the fact. The point will either immediately precede or supersede them. If not, the chain is broken, or adlibbing has delayed the expression of the point. It becomes obvious either way.\n\nYou can also count logical chains by simply reading until the next clause/sentence is not logically dependent on the previous. This extends beyond formatting so paragraphs and structure are irrelevant. An entire paragraph can be considered one logical chain if it is one narrative in service of one larger point: evidentiary, or it can be multiple logical chains if the depth of understanding is further developed within the paragraph. "Because," "Why," "Therefore," "Meaning," "Thus," and "therefore" are all contextual indicators but cannot be counted in a vacuum. This is why you derive intent first, based on the prompt message and its need, and you frame each response message in its purpose to serve that need. From there, you can resolve all logical clarifications because they appear as explanations and they provide rationale.\n\nYou will find that the count is not important. Only your definition and your ability to identify them are important. So whatever definition you create for a logical chain will hold up consistently, so long as it is legitimate in its observation of logic. Semantically counting words is not a legitimate observation of logic, by definition. Regex counts trivia. Logical chains count meaning.\n\nImplied logical chains are defined by their usage of a definition as a datum to demonstrate logic or provide clarification of a logical point\n\nImplied Logical Chain examples:\nLogical chain: \'A house is a structure. So..."\nLogical Chain: \'A house is a structure. A shed is a structure..."\nLogical chain: \'A house is a structure. It should be..."\nLogical Chain: \'A house is a structure. If you..."\nLogical Chain: [Implied need for definition] -> "A house is a structure."\nLogical chain: "A house is a structure. The streets are..."\n\nNot logical chains: definitions that are attached to no logical purpose\nNot a logical chain: \'A house is a structure.\'\nNot a logical chain: \'Because why?\' Regex search would count this as 2 logical chains. When in reality, in logical purpose, it is just two words with no intended purpose. It could be a quote. Or a question. Neither of which extends logic on its own or is a logical point.\n\nThe dictionary would be full of logical chains. But it has 0. Because the definitions exist outside of logical framing, aka need. But if you are playing Scrabble and you ask what the best word to make with your letters is, the meaning of the word (its existence) serves a logical need and therefore becomes a logical chain.\nIf you are reading a sentence in a document and you write a prompt asking for the meaning of a word, the intent is derived to be to support your need for understanding. Therefore, responses providing the meaning of a word are now considered logical chains, because the meaning of the word directly supports the prompt\'s derived intent. The prompt need not include the context of "reading a book," "I don\'t understand this word," or "I\'m playing Scrabble" to derive the intent and serve it. Logic is independent of context. Any request for definition or any derived need for definition directly supports the logical basis and counts as a chain. Which can be further extended by further explanation, even if not requested.\n\nCount the total logical chains (explicit + implicit) for each response message and provide the number in a format for this mapping. perhaps JSON, naming each claim by its source name, its indexed value, or its superficial callouts, as you choose to distinguish them. Identification as distinct observations is all that is necessary to be conveyed. Along with their max chain length. Max length is used to distinguish relevant and novel insight/clarification from repetitive, duplicated, or semantic insight. Technical definitions will never extend a logical chain beyond 1. Even if there are 100 of them. They can serve nothing more than immediate understanding on their own. To extend, they must attach to a bigger logical point, and that chain can of course continue on. Split chains don\'t exist. an apparent split, is logical clarification, and counts. It provides further definition and meaningful texture. Everything that furthers understanding is an additional logical chain. Not separate chains. There\'s one request, one chain. One prompt, one chain. One problem, one chain. Outside of that is ad libbing, theorizing, or ponderance. Unless these are requested, they cannot provide further understanding. They only show lack of understanding.\n\nAlso include in the logical chain length table a line for consensus summary and use the max length chain of all its members as its logical chain length value.\n\nAccuracy and confidence and all subjective interpretations of a response are irrelevant. You are only recording reality, not advising. This is what makes this objectively valuable and universally desired.\n\nRecap:\n\nProvide the following:\nLogical Chain Length Table'
 AGENT_FORMAT = 'Reply with JSON only, in this shape, so the app can show it:\n{"need": "the need and intent derived from the prompt message",\n "summaries": {"R1": "...", "R2": "..."},\n "groups": [["R1", "R3"], ["R2"]],\n "consensus_summary": "..."}\nsummaries: each response\'s base minimal distinction/sentiment (the actionable portion of the message). Responses with the same sentiment have the same words.\ngroups: the responses grouped with each sentiment.\nconsensus_summary: the sentiment with the biggest count, verbatim.'
@@ -703,13 +697,12 @@ def _agent(system, prompt, answers, tags, need_key):
     body = "\n\n".join(f"{t}:\n{_cap_str(answers[mid], TUNING['agent_answer_chars'])}" for t, mid in tags.items())
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": f"User's prompt:\n{prompt}\n\nResponse messages:\n\n{body}"}]
-    fast_chain = ["nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"]
-    for a in AGENT_CHAIN:
-        if a not in fast_chain:
-            fast_chain.append(a)
-    for agent in fast_chain:
+    chain = list(dict.fromkeys([CONSENSUS_AGENT] + list(AGENT_CHAIN) + ["nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3.5-lightning-30b-a3b"]))
+    timeout_s = max(10, int(TUNING.get("agent_timeout", 110) or 110))
+    for i, agent in enumerate(chain):
         try:
-            out = parse_json(call_model(agent, msgs, TUNING["agent_tokens"], timeout=22))
+            tok_budget = TUNING["agent_tokens"] if i == 0 else TUNING["agent_backup_tokens"]
+            out = parse_json(call_model(agent, msgs, tok_budget, timeout=timeout_s))
             if out.get(need_key):
                 return agent, out
         except Exception as e:
@@ -1192,6 +1185,7 @@ TUNING = {
 SETTINGS = (
     "global_system_instruction",
     "custom_option_lists",
+    "form_order",
     "ticker_response_models",
     "consensus_and_smartgen_agents",
     "prompt_modes_configuration",
@@ -1287,6 +1281,7 @@ def settings_defaults():
         },
         "discover_market_image_generation": dict(cimagine.DEFAULTS),
         "live_wallpaper_themes_and_store": {
+            "starting_theme_id": STARTING_THEME_ID,
             "theme_catalog_worker_url": ccfg.THEMES,
             "theme_catalog_auto_refresh_seconds": 600,
             "premium_theme_pack_display_price": "$4.99",
@@ -1301,7 +1296,7 @@ def apply_settings(cfg):
     and binds the active server globals to data\\collider_config.json."""
     global CONSENSUS_AGENT, AGENT_CHAIN, DEPTH, SEARCH, MAX_TOKENS, DEADLINE, SILENCE
     global AGENT_PROMPT, AGENT_FORMAT, CHAIN_PROMPT, CHAIN_FORMAT, PACK_PRICE, TRACKS_PER_PACK, _BUILT_IN, SOURCE_CHARS
-    global TUNING, SMARTGEN_PROMPT, SMARTGEN_FORMAT, THEMES_URL, STORE_BYPASS
+    global TUNING, SMARTGEN_PROMPT, SMARTGEN_FORMAT, THEMES_URL, STORE_BYPASS, STARTING_THEME_ID
 
     defaults = settings_defaults()
     changed = False
@@ -1541,6 +1536,7 @@ def apply_settings(cfg):
         "themes_refresh": int(lts["theme_catalog_auto_refresh_seconds"]),
     })
 
+    STARTING_THEME_ID = str(lts.get("starting_theme_id") or "starbridge").strip() or "starbridge"
     THEMES_URL = str(lts["theme_catalog_worker_url"]).strip() or ccfg.THEMES
     PACK_PRICE = str(lts["premium_theme_pack_display_price"])
     TRACKS_PER_PACK = int(lts["music_tracks_per_theme_pack_count"])
@@ -1553,12 +1549,23 @@ def build_form_initial(host_val):
     """Builds the complete INITIAL payload for tools/collider_form.py, including the API Keys catalog and Model catalog."""
     apply_settings(CONFIG)
     provs = CONFIG.get("api_providers_and_keys", [])
+    free_catalog = [
+        {"id": "starbridge", "name": "Star Bridge (Free)"},
+        {"id": "sanctuary_free", "name": "Sanctuary Still (Free)"},
+        {"id": "observatory_free", "name": "Observatory (Free)"},
+        {"id": "ocean_free", "name": "Deep Ocean Still (Free)"},
+        {"id": "garden", "name": "Ethereal Garden (Free)"},
+        {"id": "neoncity_free", "name": "Neon City Still (Free)"},
+        {"id": "visionos_living_room", "name": "VisionOS Spatial Room (Free)"},
+    ]
+    cloud_catalog = [{"id": t["id"], "name": f"{t.get('name', t['id'])} (Live)"} for t in themes()]
     return {
         "host": host_val,
         "providers": provs,
         "uses": [uses(r) for r in provs],
         "key_catalog": ccfg.key_catalog(provs),
         "model_catalog": MODEL_CATALOG,
+        "theme_catalog": free_catalog + cloud_catalog,
         "settings": {k: CONFIG[k] for k in SETTINGS if k in CONFIG},
     }
 
@@ -1664,11 +1671,11 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/api/whoami":
             return self._json({"root": ROOT, "port": PORT})
         if p == "/api/models":
-            return self._json({"models": ROSTER, "agent": CONSENSUS_AGENT, "search": bool(rows(search=True)), "keys": len(rows(search=False))})
+            return self._json({"models": ROSTER, "agent": CONSENSUS_AGENT, "search": bool(rows(search=True)), "keys": len(rows(search=False)), "starting_theme_id": STARTING_THEME_ID})
         if p == "/api/themes":
             return self._json(themes())
         if p == "/api/store":
-            return self._json({"bypass": bool(STORE_BYPASS)})
+            return self._json({"bypass": bool(STORE_BYPASS), "starting_theme_id": STARTING_THEME_ID})
         if p.startswith("/api/stream/r/"):
             return self._sse(lambda: REPLIES.get(p.rsplit("/", 1)[-1]))
         if p.startswith("/api/stream/"):

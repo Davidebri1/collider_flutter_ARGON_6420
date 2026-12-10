@@ -272,17 +272,25 @@ class ModelRoster {
         ? 'MDL'
         : cleanShort.substring(0, cleanShort.length < 4 ? cleanShort.length : 4).toUpperCase();
     final low = id.toLowerCase();
-    final color = low.contains('nvidia') || low.contains('nemotron')
+    final color = low.contains('bolt')
         ? const Color(0xFF76B900)
-        : low.contains('mistral')
-            ? const Color(0xFFFB923C)
-            : low.contains('minimax')
-                ? const Color(0xFFF472B6)
-                : low.contains('gemma') || low.contains('google')
-                    ? const Color(0xFFFBBF24)
-                    : low.contains('llama') || low.contains('meta')
-                        ? const Color(0xFF818CF8)
-                        : const Color(0xFF94A3B8);
+        : low.contains('super')
+            ? const Color(0xFF22C55E)
+            : low.contains('nano')
+                ? const Color(0xFF34D399)
+                : low.contains('ultra')
+                    ? const Color(0xFF38BDF8)
+                    : low.contains('lightning')
+                        ? const Color(0xFFA3E635)
+                        : low.contains('mistral')
+                            ? const Color(0xFFFB923C)
+                            : low.contains('minimax')
+                                ? const Color(0xFFF472B6)
+                                : low.contains('gemma') || low.contains('google')
+                                    ? const Color(0xFFFBBF24)
+                                    : low.contains('llama') || low.contains('meta')
+                                        ? const Color(0xFF818CF8)
+                                        : const Color(0xFF94A3B8);
     final def = ModelDef(
       id: id,
       label: resolvedLabel,

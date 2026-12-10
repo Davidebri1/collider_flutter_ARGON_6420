@@ -82,10 +82,11 @@ class ConsensusResult {
   final Map<String, int> chains;
   final String tieBasis;
   final String line; // the winning group's line, word for word
+  final Map<String, String> essences;
   const ConsensusResult(this.status, this.summary, this.score, this.dissent, this.need,
-      [this.groups = const [], this.chains = const {}, this.tieBasis = '', this.line = '']);
+      [this.groups = const [], this.chains = const {}, this.tieBasis = '', this.line = '', this.essences = const {}]);
   factory ConsensusResult.fromJson(Map<String, dynamic>? j) {
-    final dissent = j?['dissent'], groups = j?['groups'], chains = j?['chains'];
+    final dissent = j?['dissent'], groups = j?['groups'], chains = j?['chains'], essences = j?['essences'];
     final score = _s(j?['score']);
     return ConsensusResult(
       j?['status'] == null ? (score.isNotEmpty ? 'done' : 'pending') : _s(j!['status']),
@@ -100,6 +101,9 @@ class ConsensusResult {
       },
       _s(j?['tie_basis']),
       _s(j?['line']),
+      {
+        for (final e in (essences is Map ? essences : const {}).entries) _s(e.key): _s(e.value),
+      },
     );
   }
 }
@@ -207,6 +211,7 @@ class ColliderApi {
   bool online = false;
   bool webSearch = false;
   int nvidiaKeys = 0;
+  String startingThemeId = 'starbridge';
 
   /// In-memory caches so opening Files or History panes never triggers a blank flash or redundant fetch.
   Map<String, List<ColliderFile>>? cachedFiles;
@@ -223,6 +228,8 @@ class ColliderApi {
       final list = (r.data['models'] as List).cast<Map>();
       webSearch = r.data['search'] == true;
       nvidiaKeys = (r.data['keys'] as num?)?.toInt() ?? 0;
+      final st = r.data['starting_theme_id'];
+      if (st is String && st.trim().isNotEmpty) startingThemeId = st.trim();
       // The picture models (Claude, 2026-10-21): the Image category, from the providers that have keys.
       var pictures = const <Map>[];
       try {
@@ -274,8 +281,13 @@ class ColliderApi {
   }
 
   /// The preview picture of a file in Files (the server makes and keeps it).
-  String thumbUrl(ColliderFile f) =>
-      '$_base/api/files/thumb?source=${Uri.encodeQueryComponent(f.source)}&name=${Uri.encodeQueryComponent(f.name)}&v=${f.modified.millisecondsSinceEpoch}';
+  String thumbUrl(ColliderFile f) {
+    String cleanName = f.name;
+    try {
+      cleanName = Uri.decodeComponent(f.name);
+    } catch (_) {}
+    return '$_base/api/files/thumb?source=${Uri.encodeQueryComponent(f.source)}&name=${Uri.encodeQueryComponent(cleanName)}&v=${f.modified.millisecondsSinceEpoch}';
+  }
 
   /// Full address of a file for viewing.
   /// Discover Market (Claude, 2026-10-20): what has been made through fal, newest first.

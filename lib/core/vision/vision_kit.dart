@@ -34,15 +34,15 @@ extension VMaterialX on VMaterial {
         VMaterial.modal => VColors.glassModal,
         VMaterial.work => VColors.glassWork,
       };
-  double get blur => 20;
+  double get blur => 14;
 
-  /// Pane glass carries a top highlight; kit glass carries the kit hairline.
+  /// Pane glass carries a light top highlight; kit glass carries a crisp hairline.
   bool get pane => this == VMaterial.prompt || this == VMaterial.resting;
   Color get rim => switch (this) {
-        VMaterial.prompt || VMaterial.resting => const Color(0x2EFFFFFF),
-        VMaterial.elevated => const Color(0x3DFFFFFF),
-        VMaterial.modal => const Color(0x47FFFFFF),
-        VMaterial.work => const Color(0x52FFFFFF),
+        VMaterial.prompt || VMaterial.resting => const Color(0x1FFFFFFF),
+        VMaterial.elevated => const Color(0x26FFFFFF),
+        VMaterial.modal => const Color(0x2EFFFFFF),
+        VMaterial.work => const Color(0x2EFFFFFF),
       };
   List<BoxShadow> get shadow => pane ? VShadow.pane : VShadow.ornament;
 }
@@ -100,7 +100,7 @@ class VGlassStroke extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = pane ? 1.0 : 1.4;
+    final w = pane ? 0.7 : 0.9;
     final rect = Offset.zero & size;
     final paint = Paint()
       ..style = PaintingStyle.stroke
@@ -109,9 +109,9 @@ class VGlassStroke extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: pane
-            ? const [Color(0x99FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x1AFFFFFF)]
-            : const [Color(0x66FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x1AFFFFFF)],
-        stops: pane ? const [0, 0.18, 0.8, 1] : const [0, 0.41, 0.57, 1],
+            ? const [Color(0x52FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x14FFFFFF)]
+            : const [Color(0x40FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x12FFFFFF)],
+        stops: pane ? const [0, 0.2, 0.8, 1] : const [0, 0.35, 0.65, 1],
       ).createShader(rect);
     final r = (radius - w / 2).clamp(0.0, size.shortestSide / 2);
     canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(w / 2), Radius.circular(r)), paint);
@@ -186,7 +186,7 @@ class VScrim extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dim = Container(color: soft ? const Color(0x14000000) : VOverlay.scrim);
+    final dim = Container(color: soft ? const Color(0x0E000000) : const Color(0x1C000000));
     if (!blur || soft) {
       return GestureDetector(
         onTap: onTap,
@@ -199,7 +199,7 @@ class VScrim extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: VBlur.medium, sigmaY: VBlur.medium),
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
           child: dim,
         ),
       ),
@@ -555,24 +555,27 @@ class VOrnamentRail extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: VHue.green.withValues(alpha: i == active ? 0.28 : 0.14),
-                      border: Border.all(
-                        color: VHue.green.withValues(alpha: i == active ? 0.68 : 0.32),
-                        width: i == active ? 0.95 : 0.6,
-                      ),
                       boxShadow: i == active
-                          ? VShadow.emissive(
-                              VHue.green,
-                              intensity: 0.75,
-                            )
+                          ? [
+                              BoxShadow(
+                                color: VHue.green.withValues(alpha: 0.40),
+                                blurRadius: 16,
+                                spreadRadius: -2,
+                              ),
+                            ]
                           : null,
                     ),
-                    child: Icon(
-                      items[i].icon,
-                      size: compact ? (horizontal ? 15 : 18) : 20,
-                      color: dim.contains(i)
-                          ? const Color(0x59FFFFFF)
-                          : (i == active ? Colors.white : VHue.green),
+                    child: AnimatedScale(
+                      scale: i == active ? 1.08 : 1.0,
+                      duration: VMotion.fast,
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        items[i].icon,
+                        size: compact ? (horizontal ? 16 : 19) : 21,
+                        color: dim.contains(i)
+                            ? const Color(0x59FFFFFF)
+                            : (i == active ? Colors.white : VHue.green.withValues(alpha: 0.88)),
+                      ),
                     ),
                   ),
                   SizedBox(height: horizontal ? 2 : 3),
@@ -773,7 +776,7 @@ class VChip extends StatelessWidget {
   }
 }
 
-/// Recessed capsule search field using CupertinoSearchTextField styling.
+/// Recessed capsule search field with stable suffix layout on Flutter Web.
 class VSearchField extends StatelessWidget {
   final TextEditingController? controller;
   final String hint;
@@ -786,20 +789,50 @@ class VSearchField extends StatelessWidget {
     return VRecessed(
       height: height,
       padding: const EdgeInsets.symmetric(horizontal: VSpace.xs),
-      child: Center(
-        child: CupertinoSearchTextField(
-          controller: controller,
-          onChanged: onChanged,
-          placeholder: hint,
-          backgroundColor: Colors.transparent,
-          itemColor: VColors.textTertiary,
-          itemSize: 16,
-          prefixIcon: const Icon(Icons.search_rounded, size: 16, color: VColors.textTertiary),
-          suffixIcon: const Icon(Icons.cancel_rounded, size: 16, color: VColors.textTertiary),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          style: VType.callout(weight: FontWeight.w400),
-          placeholderStyle: VType.callout(color: VColors.textTertiary, weight: FontWeight.w400),
-        ),
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          const Icon(Icons.search_rounded, size: 16, color: VColors.textTertiary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              cursorColor: VColors.textPrimary,
+              style: VType.callout(weight: FontWeight.w400),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: VType.callout(color: VColors.textTertiary, weight: FontWeight.w400),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+              ),
+            ),
+          ),
+          if (controller != null)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller!,
+              builder: (_, val, __) {
+                final hasText = val.text.isNotEmpty;
+                return IgnorePointer(
+                  ignoring: !hasText,
+                  child: Opacity(
+                    opacity: hasText ? 1.0 : 0.0,
+                    child: VPress(
+                      onTap: () {
+                        controller!.clear();
+                        onChanged?.call('');
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.cancel_rounded, size: 15, color: VColors.textTertiary),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
       ),
     );
   }

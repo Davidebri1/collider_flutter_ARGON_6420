@@ -20,8 +20,8 @@ class DocumentsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, box) {
       final compact = box.maxWidth < 768;
-      final w = compact ? box.maxWidth - 20 : (box.maxWidth - 80).clamp(420.0, 1100.0);
-      final h = box.maxHeight - (compact ? 20 : 44);
+      final w = compact ? (box.maxWidth - 52).clamp(284.0, 352.0) : (box.maxWidth - 80).clamp(420.0, 1100.0);
+      final h = compact ? (box.maxHeight * 0.62).clamp(380.0, 520.0) : box.maxHeight - 44;
       return Center(
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: 1),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/platform/open_url.dart';
 import '../../../core/vision/vision_kit.dart';
+import '../../core/media/media_blur.dart';
 
 /// Persistent account & session housekeeping store (R01–R04, R59).
 class AccountStore {
@@ -176,8 +178,13 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
     );
   }
 
+  static const _projShadow = [
+    Shadow(color: Color(0xCC000000), blurRadius: 16, offset: Offset(0, 2)),
+    Shadow(color: Color(0x88000000), blurRadius: 6),
+  ];
+
   Widget _row(String label, Widget trailing, {String? sub}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
           children: [
             Expanded(
@@ -185,10 +192,10 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.callout(color: VColors.textPrimary, weight: FontWeight.w600).copyWith(fontSize: 12.0)),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.callout(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 12.5, shadows: _projShadow)),
                   if (sub != null) ...[
                     const SizedBox(height: 1),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.caption(color: VColors.textSecondary).copyWith(fontSize: 10.0)),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: VType.caption(color: const Color(0xCCFFFFFF)).copyWith(fontSize: 10.0, shadows: _projShadow)),
                   ],
                 ],
               ),
@@ -200,24 +207,24 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
       );
 
   Widget _tabs() => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Row(children: [
           for (final (i, t) in const ['Settings', 'Account'].indexed) ...[
-            if (i > 0) const SizedBox(width: 18),
+            if (i > 0) const SizedBox(width: 20),
             VPress(
               onTap: () => setState(() => _tab = i),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(
                   t,
                   style: VType.callout(
-                    color: i == _tab ? VColors.textPrimary : VColors.textSecondary,
+                    color: i == _tab ? Colors.white : const Color(0x99FFFFFF),
                     weight: i == _tab ? FontWeight.w700 : FontWeight.w500,
-                  ).copyWith(fontSize: 12.5),
+                  ).copyWith(fontSize: 13.5, shadows: _projShadow),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 AnimatedContainer(
                   duration: VMotion.fast,
-                  width: 20,
+                  width: 22,
                   height: 2.0,
                   decoration: BoxDecoration(
                     color: i == _tab ? VColors.accentBlue : Colors.transparent,
@@ -228,7 +235,11 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
             ),
           ],
           const Spacer(),
-          VCircleButton(icon: Icons.close_rounded, size: 24, tooltip: 'Close', onTap: _handleClose),
+          VPress(
+            onTap: _handleClose,
+            tooltip: 'Close',
+            child: const Icon(Icons.close_rounded, size: 18, color: Color(0xCCFFFFFF), shadows: _projShadow),
+          ),
         ]),
       );
 
@@ -363,17 +374,39 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // Optical DOF Gaussian blur + atmospheric vignette behind the borderless foreground projection so underlying text never collides.
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _handleClose,
-              child: const SizedBox.expand(),
+              child: AnimatedBuilder(
+                animation: _curve,
+                builder: (_, __) {
+                  final v = _curve.value.clamp(0.0, 1.0);
+                  final sigma = 22.0 * v;
+                  return BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0, 0.4),
+                          radius: 0.95,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.64 * v),
+                            Colors.black.withValues(alpha: 0.34 * v),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
             Align(
               alignment: Alignment.bottomCenter,
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 78, left: 20, right: 20),
+                  padding: const EdgeInsets.only(bottom: 84, left: 20, right: 20),
                   child: AnimatedBuilder(
                     animation: _curve,
                     builder: (_, child) => Opacity(
@@ -388,58 +421,67 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
                       ),
                     ),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 250, maxWidth: 292, maxHeight: 310),
+                      constraints: const BoxConstraints(minWidth: 256, maxWidth: 300, maxHeight: 330),
                       child: GestureDetector(
                         onTap: () {},
-                        child: VGlass(
-                          material: VMaterial.modal,
-                          radius: VRadius.card,
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                          child: AnimatedSize(
-                            duration: VMotion.fast,
-                            curve: Curves.easeOutCubic,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _tabs(),
-                                Flexible(
-                                  child: EdgeFade(
-                                    fadeHeight: 14,
-                                    child: SingleChildScrollView(
-                                      physics: const BouncingScrollPhysics(),
-                                      child: _tab == 0
-                                          ? Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                                              children: [
+                        child: AnimatedSize(
+                          duration: VMotion.fast,
+                          curve: Curves.easeOutCubic,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _tabs(),
+                              Container(height: 0.5, color: const Color(0x33FFFFFF)),
+                              const SizedBox(height: 4),
+                              Flexible(
+                                child: EdgeFade(
+                                  fadeHeight: 14,
+                                  child: SingleChildScrollView(
+                                    physics: const BouncingScrollPhysics(),
+                                    child: _tab == 0
+                                        ? Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            children: [
+                                              _row(
+                                                'Incognito Session',
+                                                VToggle(value: w.incognito, onChanged: w.onIncognito),
+                                                sub: 'Zero history or disk trace',
+                                              ),
+                                              _row(
+                                                'Save to History',
+                                                VToggle(value: w.autosave, onChanged: w.incognito ? null : w.onAutosave),
+                                                sub: 'Persist threads & Smart Gen',
+                                              ),
+                                              if (w.onLiveVideo != null)
                                                 _row(
-                                                  'Incognito Session',
-                                                  VToggle(value: w.incognito, onChanged: w.onIncognito),
-                                                  sub: 'Zero history or disk trace',
+                                                  'Live Video Wallpaper',
+                                                  VToggle(value: w.liveVideo, onChanged: w.onLiveVideo),
+                                                  sub: 'Off saves GPU on resting Home',
                                                 ),
-                                                _row(
-                                                  'Save to History',
-                                                  VToggle(value: w.autosave, onChanged: w.incognito ? null : w.onAutosave),
-                                                  sub: 'Persist threads & Smart Gen',
+                                              ValueListenableBuilder<bool>(
+                                                valueListenable: MediaBlur.enabled,
+                                                builder: (_, on, __) => _row(
+                                                  'Wallpaper Blur',
+                                                  VToggle(value: on, onChanged: (v) => MediaBlur.set(v)),
+                                                  sub: 'Pauses the wallpaper, blurs one snapshot',
                                                 ),
-                                                if (w.onLiveVideo != null)
-                                                  _row(
-                                                    'Live Video Wallpaper',
-                                                    VToggle(value: w.liveVideo, onChanged: w.onLiveVideo),
-                                                    sub: 'Off saves GPU on resting Home',
-                                                  ),
-                                                _link('Launch Configurator', () => openUrl('/config'), badge: '6420'),
-                                                _link('Purchased Themes', w.onOpenPurchased),
-                                                _link('Upgrade Plan', w.onOpenUpgrade),
-                                              ],
-                                            )
-                                          : _buildAccountTab(w),
-                                    ),
+                                              ),
+                                              const Padding(
+                                                padding: EdgeInsets.symmetric(vertical: 4),
+                                                child: Divider(height: 0.5, color: Color(0x28FFFFFF)),
+                                              ),
+                                              _link('Launch Configurator', () => openUrl('/config'), badge: '6426'),
+                                              _link('Purchased Themes', w.onOpenPurchased),
+                                              _link('Upgrade Plan', w.onOpenUpgrade),
+                                            ],
+                                          )
+                                        : _buildAccountTab(w),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

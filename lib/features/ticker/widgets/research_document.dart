@@ -53,7 +53,7 @@ class _ResearchDocumentState extends State<ResearchDocument> with SingleTickerPr
     _closing = true;
     try {
       await _ctrl.reverse();
-    } catch (_) {}
+    } catch (e) { debugPrint('<swallowed error> ' + e.toString()); }
     if (mounted) widget.onClose();
   }
 

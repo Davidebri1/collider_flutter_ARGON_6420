@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../services/empirical_document_processor.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/audio/generated_songs.dart';
 import '../../../core/audio/music_player.dart';
@@ -28,7 +29,7 @@ class _N {
   static const hint = VColors.textTertiary;
 
   static TextStyle text(double size, FontWeight w, Color c, {double? height}) =>
-      GoogleFonts.inter(fontSize: size, fontWeight: w, color: c, height: height, decoration: TextDecoration.none);
+      GoogleFonts.publicSans(fontSize: size, fontWeight: w, color: c, height: height, decoration: TextDecoration.none);
 }
 
 class _Source {
@@ -93,7 +94,7 @@ class _FilesScreenState extends State<FilesScreen> {
 
   final Map<ColliderFile, (WallpaperTheme, int)> _songs = {};
   int _at = 0;
-  bool _grid = true;
+  bool _grid = false;
   bool _byName = false;
   String _q = '';
   bool _uploading = false;
@@ -293,13 +294,11 @@ class _FilesScreenState extends State<FilesScreen> {
     final size = MediaQuery.of(context).size;
     final compact = size.width < 768;
     return LayoutBuilder(builder: (context, box) {
-      const railW = 46.0;
-      const railGap = 10.0;
       final winW = compact
-          ? (box.maxWidth - 32 - railW - railGap).clamp(260.0, 640.0)
-          : (box.maxWidth - 140).clamp(460.0, 880.0);
+          ? (box.maxWidth - 40).clamp(290.0, 420.0)
+          : (box.maxWidth - 100).clamp(480.0, 860.0);
       _u = compact ? (winW / 576).clamp(0.48, 0.65) : 0.64;
-      final winH = compact ? size.height * 0.62 : (box.maxHeight * 0.78).clamp(400.0, 640.0);
+      final winH = compact ? size.height * 0.58 : (box.maxHeight * 0.78).clamp(400.0, 640.0);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onClose,
@@ -313,21 +312,9 @@ class _FilesScreenState extends State<FilesScreen> {
             child: GestureDetector(
               onTap: () {},
               child: SizedBox(
-                width: winW + railW + railGap,
+                width: winW,
                 height: winH,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _sideMenu(),
-                    const SizedBox(width: railGap),
-                    Expanded(
-                      child: SizedBox(
-                        height: winH,
-                        child: _window(compact),
-                      ),
-                    ),
-                  ],
-                ),
+                child: _window(compact),
               ),
             ),
           ),
@@ -339,20 +326,121 @@ class _FilesScreenState extends State<FilesScreen> {
   Widget _window(bool compact) {
     return VGlass(
       material: VMaterial.work,
-      radius: 22,
-      child: Column(
+      radius: 24,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _titleBar(compact),
+          _integratedSidebar(compact),
+          Container(width: 0.6, color: const Color(0x1EFFFFFF)),
           Expanded(
-            child: Container(
-              width: double.infinity,
-              color: _N.body,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: KeyedSubtree(
-                  key: ValueKey('${_view.source}|${_view.kind}|${_view.model}|${_view.file?.url}|${_grid && !_songsOnly}'),
-                  child: _view.file != null ? _preview(_view.file!) : _browse(),
+            child: Column(
+              children: [
+                _titleBar(compact),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    color: _N.body,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: KeyedSubtree(
+                        key: ValueKey('${_view.source}|${_view.kind}|${_view.model}|${_view.file?.url}|${_grid && !_songsOnly}'),
+                        child: _view.file != null ? _preview(_view.file!) : _browse(),
+                      ),
+                    ),
+                  ),
                 ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _integratedSidebar(bool compact) {
+    final w = compact ? 104.0 : 168.0;
+    Widget itemRow(_Source s, {int? count, required bool selected, required VoidCallback onTap}) {
+      return VPress(
+        onTap: onTap,
+        child: Container(
+          height: 30,
+          margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0x22FFFFFF) : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Icon(s.icon, size: 13.5, color: selected ? Colors.white : VColors.textSecondary),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  s.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: _N.text(10.8, selected ? FontWeight.w600 : FontWeight.w500, selected ? Colors.white : _N.label),
+                ),
+              ),
+              if (count != null && count > 0)
+                Text('$count', style: _N.text(9.8, FontWeight.w500, _N.hint)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: w,
+      color: const Color(0x28000000),
+      padding: const EdgeInsets.only(top: 12, bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(child: Text('Files', style: _N.text(14, FontWeight.w700, _N.title))),
+                if (!compact) Text('${[for (final s in _sources) ...?_files[s.key]].length}', style: _N.text(10.5, FontWeight.w500, _N.hint)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          itemRow(
+            _home,
+            selected: _view.source == 'home' && _view.kind == null,
+            onTap: () => _go(const _View('home')),
+          ),
+          for (final s in _sources)
+            itemRow(
+              s,
+              count: (_files[s.key] ?? const []).length,
+              selected: _view.source == s.key && _view.kind == null,
+              onTap: () => _go(_View(s.key)),
+            ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text('Kinds', style: _N.text(10, FontWeight.w600, _N.hint)),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final k in _kinds)
+                    itemRow(
+                      k,
+                      selected: _view.kind == k.key,
+                      onTap: () {
+                        final next = _View(_view.source, kind: _view.kind == k.key ? null : k.key, model: _view.model);
+                        if (!next.same(_view)) _go(next);
+                      },
+                    ),
+                ],
               ),
             ),
           ),
@@ -422,47 +510,9 @@ class _FilesScreenState extends State<FilesScreen> {
     return EdgeFade(
       focus: FadeFocus.top,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
         physics: const BouncingScrollPhysics(),
         children: [
-          if (home) ...[
-            Row(children: [
-              for (int i = 0; i < _sources.length; i++) ...[
-                if (i > 0) const SizedBox(width: 10),
-                Expanded(
-                  child: _SourceCard(
-                    source: _sources[i],
-                    count: (_files[_sources[i].key] ?? const []).length,
-                    onTap: () => _go(_View(_sources[i].key, kind: _view.kind)),
-                  ),
-                ),
-              ],
-            ]),
-            const SizedBox(height: 16),
-            if (list.isNotEmpty) ...[
-              Container(height: 0.5, color: VColors.borderLight),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text(
-                    _view.kind != null ? _sourceOf(_view.kind!).label : 'Recents',
-                    style: _N.text(15, FontWeight.w600, _N.title),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('${list.length} items', style: _N.text(11, FontWeight.w500, _N.hint)),
-                ],
-              ),
-              const SizedBox(height: 12),
-            ],
-          ],
-          if (_view.source == 'generated' && _models.isNotEmpty) ...[
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              VChip(label: 'All', selected: _view.model == null, onTap: () => _go(_View('generated', kind: _view.kind))),
-              for (final m in _models)
-                VChip(label: m, selected: _view.model == m, onTap: () => _go(_View('generated', kind: _view.kind, model: m))),
-            ]),
-            const SizedBox(height: 14),
-          ],
           if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48),
@@ -475,10 +525,10 @@ class _FilesScreenState extends State<FilesScreen> {
             )
           else if (_grid && !_songsOnly)
             LayoutBuilder(builder: (context, c) {
-              final cols = ((c.maxWidth + 16) / 112).floor().clamp(3, 8);
+              final cols = ((c.maxWidth + 12) / 92).floor().clamp(2, 6);
               final w = c.maxWidth / cols;
               return Wrap(
-                runSpacing: 18,
+                runSpacing: 14,
                 children: [
                   for (final f in list)
                     SizedBox(
@@ -493,14 +543,81 @@ class _FilesScreenState extends State<FilesScreen> {
                 ],
               );
             })
-          else
-            Column(children: [
-              for (final f in list)
-                if (_songs[f] case final song?)
-                  _SongRow(title: f.name, theme: song.$1, index: song.$2, onTap: () => _open(f))
-                else
-                  _FileRow(file: f, api: _api, onTap: () => _open(f), onLongPress: f.asset ? null : () => _detail(f)),
-            ]),
+          else ...[
+            if (home && _view.kind == null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+                child: Text('Locations', style: _N.text(11, FontWeight.w600, _N.label)),
+              ),
+              Container(
+                decoration: BoxDecoration(
+                  color: const Color(0x1EFFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    for (int i = 0; i < _sources.length; i++) ...[
+                      if (i > 0) Container(height: 0.5, margin: const EdgeInsets.only(left: 36), color: const Color(0x14FFFFFF)),
+                      VPress(
+                        onTap: () => _go(_View(_sources[i].key)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          child: Row(
+                            children: [
+                              Icon(_sources[i].icon, size: 15, color: VColors.textSecondary),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(_sources[i].label, style: _N.text(11.5, FontWeight.w500, _N.title))),
+                              Text('${(_files[_sources[i].key] ?? const []).length}', style: _N.text(11, FontWeight.w500, _N.hint)),
+                              const SizedBox(width: 4),
+                              const Icon(Icons.chevron_right_rounded, size: 15, color: _N.hint),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (_view.source == 'generated' && _models.isNotEmpty) ...[
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                VChip(label: 'All', selected: _view.model == null, onTap: () => _go(_View('generated', kind: _view.kind))),
+                for (final m in _models)
+                  VChip(label: m, selected: _view.model == m, onTap: () => _go(_View('generated', kind: _view.kind, model: m))),
+              ]),
+              const SizedBox(height: 10),
+            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+              child: Text(
+                _view.kind != null ? _sourceOf(_view.kind!).label : (home ? 'Recents' : _sourceOf(_view.source).label),
+                style: _N.text(11, FontWeight.w600, _N.label),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                color: const Color(0x1EFFFFFF),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  for (int i = 0; i < list.length; i++) ...[
+                    if (i > 0) Container(height: 0.5, margin: const EdgeInsets.only(left: 52), color: const Color(0x14FFFFFF)),
+                    if (_songs[list[i]] case final song?)
+                      _SongRow(title: list[i].name, theme: song.$1, index: song.$2, onTap: () => _open(list[i]))
+                    else
+                      _FileRow(
+                        file: list[i],
+                        api: _api,
+                        onTap: () => _open(list[i]),
+                        onLongPress: list[i].asset ? null : () => _detail(list[i]),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -533,14 +650,38 @@ class _FilesScreenState extends State<FilesScreen> {
               constraints: BoxConstraints(maxHeight: DetailView.zoneHeight(ctx)),
               child: FutureBuilder<String>(
                 future: _api.fileText(f),
-                builder: (_, snap) => VFadeScroll(
-                  fade: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 26),
-                  child: SelectableText(
-                    snap.data ?? '',
-                    style: VType.body().copyWith(fontSize: 11, height: 1.5, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 14)]),
-                  ),
-                ),
+                builder: (_, snap) {
+                  final raw = snap.data ?? '';
+                  final parsed = raw.isNotEmpty
+                      ? EmpiricalDocumentProcessor.ingestContent(filename: f.name, rawContent: raw)
+                      : null;
+                  return VFadeScroll(
+                    fade: 30,
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 26),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (parsed != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: VGlass(
+                              material: VMaterial.elevated,
+                              radius: 10,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              child: Text(
+                                '${parsed['format']} • ${parsed['summary']}',
+                                style: VType.caption(color: VColors.textSecondary, weight: FontWeight.w500).copyWith(fontSize: 10),
+                              ),
+                            ),
+                          ),
+                        SelectableText(
+                          raw,
+                          style: VType.body().copyWith(fontSize: 11, height: 1.5, shadows: const [Shadow(color: Color(0x99000000), blurRadius: 14)]),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           _ => Column(mainAxisSize: MainAxisSize.min, children: [
@@ -592,11 +733,38 @@ class _FilesScreenState extends State<FilesScreen> {
     if (f.kind == 'text') {
       return FutureBuilder<String>(
         future: _api.fileText(f),
-        builder: (_, snap) => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          physics: const BouncingScrollPhysics(),
-          child: SelectableText(snap.data ?? '', style: _N.text(11, FontWeight.w400, _N.label, height: 1.5)),
-        ),
+        builder: (_, snap) {
+          final raw = snap.data ?? '';
+          final parsed = raw.isNotEmpty
+              ? EmpiricalDocumentProcessor.ingestContent(filename: f.name, rawContent: raw)
+              : null;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            physics: const BouncingScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (parsed != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: VColors.fillCell,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: VColors.borderSubtle, width: 0.5),
+                      ),
+                      child: Text(
+                        '${parsed['format']} • ${parsed['summary']}',
+                        style: _N.text(10.5, FontWeight.w500, _N.label),
+                      ),
+                    ),
+                  ),
+                SelectableText(raw, style: _N.text(11, FontWeight.w400, _N.label, height: 1.5)),
+              ],
+            ),
+          );
+        },
       );
     }
     return Center(
@@ -619,57 +787,6 @@ class _FilesScreenState extends State<FilesScreen> {
       ]),
     );
   }
-
-  Widget _sideMenu() {
-    return SizedBox(
-      width: 46,
-      child: VGlass(
-        material: VMaterial.elevated,
-        radius: 23,
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          for (final s in [_home, ..._kinds]) ...[
-            if (s.key != 'home') const SizedBox(height: 10),
-            VPress(
-              tooltip: s.label,
-              onTap: () {
-                final next = s.key == 'home'
-                    ? const _View('home')
-                    : _View(_view.source, kind: _view.kind == s.key ? null : s.key, model: _view.model);
-                if (!next.same(_view)) _go(next);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: (s.key == 'home' ? _view.source == 'home' && _view.kind == null : _view.kind == s.key)
-                      ? _N.chipOn
-                      : Colors.transparent,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(child: _GradientIcon(s.icon, s.colors, 18)),
-              ),
-            ),
-          ],
-        ]),
-      ),
-    );
-  }
-}
-
-class _GradientIcon extends StatelessWidget {
-  final IconData icon;
-  final List<Color> colors;
-  final double size;
-  const _GradientIcon(this.icon, this.colors, this.size);
-
-  @override
-  Widget build(BuildContext context) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r),
-        child: Icon(icon, size: size, color: Colors.white),
-      );
 }
 
 class _RoundButton extends StatelessWidget {
@@ -709,62 +826,6 @@ class _SquareButton extends StatelessWidget {
           height: 30,
           decoration: BoxDecoration(color: on ? _N.chipOn : _N.chip, borderRadius: BorderRadius.circular(11)),
           child: Icon(icon, size: 17, color: on ? Colors.white : _N.title),
-        ),
-      );
-}
-
-class _SourceCard extends StatelessWidget {
-  final _Source source;
-  final int count;
-  final VoidCallback onTap;
-  const _SourceCard({required this.source, required this.count, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => VPress(
-        onTap: onTap,
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: _N.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: VColors.borderSubtle, width: 0.5),
-            boxShadow: VShadow.subtle,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: source.colors.first.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(child: _GradientIcon(source.icon, source.colors, 20)),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      source.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: _N.text(11.5, FontWeight.w600, _N.title),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$count ${count == 1 ? 'item' : 'items'}',
-                      maxLines: 1,
-                      style: _N.text(10, FontWeight.w500, _N.hint),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       );
 }
@@ -862,13 +923,16 @@ class _Thumb extends StatelessWidget {
     Widget tile() {
       final (icon, colors) = iconFor(file);
       return Container(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors)),
+        decoration: BoxDecoration(
+          color: const Color(0x1EFFFFFF),
+          border: Border.all(color: const Color(0x18FFFFFF), width: 0.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
         child: Center(
           child: Icon(
             icon,
-            size: h * 0.46,
-            color: Colors.white,
-            shadows: const [Shadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2))],
+            size: h * 0.48,
+            color: colors.first,
           ),
         ),
       );
@@ -1039,22 +1103,24 @@ class _FileRow extends StatelessWidget {
       child: VPress(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            file.kind == 'audio' && file.source == 'generated'
-                ? _SongState(url: api.fileUrl(file), child: _Thumb(file: file, api: api, width: 44))
-                : _Thumb(file: file, api: api, width: 44),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(11, FontWeight.w600, _N.label)),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(meta, style: _N.text(11, FontWeight.w500, _N.hint)),
-                ],
-              ]),
-            ),
-          ]),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        child: Row(children: [
+          file.kind == 'audio' && file.source == 'generated'
+              ? _SongState(url: api.fileUrl(file), child: _Thumb(file: file, api: api, width: 32))
+              : _Thumb(file: file, api: api, width: 32),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(11.5, FontWeight.w500, _N.title)),
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 1),
+                Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(9.8, FontWeight.w400, _N.hint)),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 15, color: _N.hint),
+        ]),
         ),
       ),
     );

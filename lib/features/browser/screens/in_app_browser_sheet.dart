@@ -2,6 +2,7 @@ import '../../../core/drafts.dart';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:multi_split_view/multi_split_view.dart';
 import '../../../core/platform/open_url.dart';
 import '../../../core/api/collider_api.dart';
 import '../../../core/vision/vision_kit.dart';
@@ -16,6 +17,8 @@ class InAppBrowserSheet extends StatefulWidget {
   final Function(BrowserTab updatedTab)? onTabUpdated;
   final Function(BrowserTab newTab)? onNewUserTab;
   final bool incognito;
+  final String searchEngine;
+  final ValueChanged<String>? onSearchEngineChanged;
 
   const InAppBrowserSheet({
     super.key,
@@ -24,6 +27,8 @@ class InAppBrowserSheet extends StatefulWidget {
     this.onTabUpdated,
     this.onNewUserTab,
     this.incognito = false,
+    this.searchEngine = 'google',
+    this.onSearchEngineChanged,
   });
 
   @override
@@ -32,11 +37,21 @@ class InAppBrowserSheet extends StatefulWidget {
 
 class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
   static const _homePage = 'https://www.google.com/';
-  static const _search = 'https://www.google.com/search?q=';
+  String get _searchBase => switch (_engine) {
+        'duckduckgo' => 'https://duckduckgo.com/?q=',
+        'bing' => 'https://www.bing.com/search?q=',
+        _ => 'https://www.google.com/search?q=',
+      };
 
   late String _activeTabId;
+  late String _engine = widget.searchEngine;
   bool _overview = false;
+  bool _splitNotes = false;
   final TextEditingController _addr = Drafts.text('browser.address');
+  final TextEditingController _notesCtrl = Drafts.text('browser.split_notes');
+  final MultiSplitViewController _splitCtrl = MultiSplitViewController(
+    areas: [Area(size: null, flex: 2.2), Area(size: null, flex: 1.0)],
+  );
   final Map<String, List<String>> _back = {};
   final Map<String, List<String>> _forward = {};
   int _reload = 0;
@@ -61,6 +76,7 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
 
   @override
   void dispose() {
+    _splitCtrl.dispose();
     super.dispose();
   }
 
@@ -102,7 +118,7 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
     final q = input.trim();
     if (q.isEmpty) return;
     final isUrl = !q.contains(' ') && (q.contains('.') || q.startsWith('http'));
-    final url = isUrl ? (q.startsWith('http') ? q : 'https://$q') : '$_search${Uri.encodeComponent(q)}';
+    final url = isUrl ? (q.startsWith('http') ? q : 'https://$q') : '$_searchBase${Uri.encodeComponent(q)}';
     if (url == _tab.url) {
       setState(() => _reload++);
       return;
@@ -216,6 +232,7 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
     final share = round(Icons.ios_share_rounded, 'Share', _share);
     final newTab = round(Icons.add_rounded, 'New Tab', _newTab);
     final tabs = round(Icons.filter_none_rounded, 'Tabs (${_tabs.length})', () => setState(() => _overview = !_overview), on: _overview);
+    final split = round(Icons.vertical_split_rounded, 'Split Notes', () => setState(() => _splitNotes = !_splitNotes), on: _splitNotes);
     final closeBtn = round(Icons.close_rounded, 'Close Browser', () => Navigator.of(context).pop());
 
     Widget capsule(Widget child) => GestureDetector(
@@ -230,6 +247,10 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
             child: child,
           ),
         );
+    final Widget pagePane = AnimatedSwitcher(
+      duration: VMotion.base,
+      child: _overview ? _tabsOverview() : _page(tab),
+    );
     final window = Stack(
       children: [
         Positioned.fill(
@@ -237,10 +258,49 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
             material: VMaterial.work,
             radius: 20,
             padding: const EdgeInsets.all(5),
-            child: AnimatedSwitcher(
-              duration: VMotion.base,
-              child: _overview ? _tabsOverview() : _page(tab),
-            ),
+            child: _splitNotes
+                ? MultiSplitViewTheme(
+                    data: MultiSplitViewThemeData(dividerThickness: 5),
+                    child: MultiSplitView(
+                      controller: _splitCtrl,
+                      builder: (ctx, area) {
+                        if (area.index == 0) return pagePane;
+                        return VRecessed(
+                          radius: 14,
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.note_alt_outlined, size: 14, color: VColors.textSecondary),
+                                  const SizedBox(width: 6),
+                                  Text('Split Scratchpad', style: VType.caption(color: VColors.textPrimary, weight: FontWeight.w600)),
+                                  const Spacer(),
+                                  VCircleButton(icon: Icons.close_rounded, size: 22, tooltip: 'Close Split', onTap: () => setState(() => _splitNotes = false)),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Expanded(
+                                child: TextField(
+                                  controller: _notesCtrl,
+                                  maxLines: null,
+                                  expands: true,
+                                  style: VType.callout(weight: FontWeight.w400).copyWith(fontSize: 11.5),
+                                  decoration: InputDecoration(
+                                    hintText: 'Capture research notes beside live page…',
+                                    hintStyle: VType.caption(color: VColors.textTertiary),
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                : pagePane,
           ),
         ),
         if (_sidebar) Positioned(left: 8, top: 8, width: 240, child: _sidebarPanel()),
@@ -252,21 +312,21 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
         Dialog(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          alignment: Alignment.topCenter,
+          alignment: Alignment.center,
           insetPadding: phone
-              ? const EdgeInsets.fromLTRB(VSpace.md, 52, VSpace.md, 92)
+              ? const EdgeInsets.fromLTRB(56, 72, 56, 92)
               : const EdgeInsets.fromLTRB(VSpace.xl, 44, VSpace.xl, 92),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 920),
+            constraints: BoxConstraints(maxWidth: phone ? 256 : 920),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: phone
                   ? [
                       capsule(Row(children: [Expanded(child: address), const SizedBox(width: 6), closeBtn])),
-                      const SizedBox(height: 10),
-                      SizedBox(height: math.max(size.height - 268, 280.0), child: window),
-                      const SizedBox(height: 10),
-                      capsule(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [back, forward, share, newTab, tabs, sidebar])),
+                      const SizedBox(height: 8),
+                      SizedBox(height: (size.height * 0.34).clamp(220.0, 286.0), child: window),
+                      const SizedBox(height: 8),
+                      capsule(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [back, forward, share, newTab, tabs, split, sidebar])),
                     ]
                   : [
                       capsule(Row(children: [
@@ -278,6 +338,8 @@ class _InAppBrowserSheetState extends State<InAppBrowserSheet> {
                         const SizedBox(width: 8),
                         Expanded(child: address),
                         const SizedBox(width: 8),
+                        split,
+                        const SizedBox(width: 4),
                         share,
                         const SizedBox(width: 4),
                         newTab,

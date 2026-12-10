@@ -11,11 +11,11 @@ import '../prompt/floating_prompt.dart';
 import 'history_drawer.dart' show VHistoryRowsGrouped;
 
 /// Conversations overlay pane (renamed from History):
-/// - Lists dated, auto-named conversations on the left with a Model Selector bar and `+ New` button.
-/// - Selecting any conversation or starting `+ New` opens an isolated 1-on-1 slide-out conversation
-///   preview pane styled identically to the model-chip ConversationView.
+/// - Lists dated, auto-named conversations on the left with a Model Selector bar and `+` New button.
+/// - Selecting any conversation or starting `+` opens an isolated 1-on-1 slide-out conversation
+///   preview pane with crisp message bubbles and one single-model composer.
 /// - Replying inside Conversations messages ONLY the selected model without disturbing the active
-///   consensus Ticker or invoking consensus summarization (zero wasted consensus tokens).
+///   home comparison view or invoking multi-model consensus.
 class HistoryPane extends StatefulWidget {
   final List<ConversationHistorySession> sessions;
   final JobState? Function(String id) job;
@@ -324,6 +324,7 @@ class _HistoryPaneState extends State<HistoryPane> {
                       session: open,
                       job: widget.job(open.id),
                       preferredModelId: _selectedModelId,
+                      onSelectModelChip: (mid) => setState(() => _selectedModelId = mid),
                       onPinToTicker: () {
                         widget.onLoad(open);
                         widget.onClose();
@@ -347,6 +348,7 @@ class _HistoryPaneState extends State<HistoryPane> {
                   session: open,
                   job: widget.job(open.id),
                   preferredModelId: _selectedModelId,
+                  onSelectModelChip: (mid) => setState(() => _selectedModelId = mid),
                   onPinToTicker: () {
                     widget.onLoad(open);
                     widget.onClose();
@@ -393,6 +395,7 @@ class _Preview extends StatefulWidget {
   final ConversationHistorySession session;
   final JobState? job;
   final String? preferredModelId;
+  final ValueChanged<String>? onSelectModelChip;
   final VoidCallback onPinToTicker;
   final VoidCallback? onBack;
   final VoidCallback? onUpdated;
@@ -402,6 +405,7 @@ class _Preview extends StatefulWidget {
     required this.session,
     required this.job,
     this.preferredModelId,
+    this.onSelectModelChip,
     required this.onPinToTicker,
     this.onBack,
     this.onUpdated,
@@ -584,16 +588,6 @@ class _PreviewState extends State<_Preview> {
                     style: VType.caption(color: hue, weight: FontWeight.w500).copyWith(fontSize: 9.8),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            VPress(
-              onTap: widget.onPinToTicker,
-              tooltip: 'Open this conversation on the main ticker',
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: const Color(0x28FFFFFF), borderRadius: BorderRadius.circular(VRadius.full)),
-                child: Text('To Ticker', style: VType.caption(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 10.2)),
               ),
             ),
           ]),

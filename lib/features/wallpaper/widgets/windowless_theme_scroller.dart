@@ -1,7 +1,8 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import '../../../models/theme_def.dart';
-import '../../../core/media/theme_blur_cache.dart';
+import '../../../core/media/live_frames.dart';
 import '../../../core/vision/vision_kit.dart';
 import '../../theme/theme_living_media.dart';
 import '../../theme/theme_pack_store.dart';
@@ -49,24 +50,33 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
   void initState() {
     super.initState();
     _previewed = widget.currentTheme;
-    ThemeBlurCache.instance.prewarmThemes(_themes);
     ThemePackStore.instance.init().then((_) {
-      if (mounted) {
-        ThemeBlurCache.instance.prewarmThemes(_themes);
-        setState(() {});
-      }
+      if (mounted) setState(() {});
     });
   }
 
   @override
+  void didUpdateWidget(covariant WindowlessThemeScroller oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.currentTheme.id != oldWidget.currentTheme.id &&
+        widget.currentTheme.id != _previewed.id) {
+      _select(widget.currentTheme);
+    }
+  }
+
+  LiveFrames? _previewVideo;
+
+  @override
   void dispose() {
+    _previewVideo?.release();
     _strip.dispose();
     super.dispose();
   }
 
   void _select(WallpaperTheme t) {
     if (t.id == _previewed.id) return;
-    ThemeBlurCache.instance.setActiveTheme(t);
+    _previewVideo?.release();
+    _previewVideo = null;
     setState(() => _previewed = t);
     final i = _themes.indexWhere((x) => x.id == t.id);
     if (i >= 0 && _strip.hasClients && _strip.position.maxScrollExtent > 0) {
@@ -109,51 +119,28 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
               ),
               const SizedBox(height: 16),
 
-              // 2. Clean cinematic title + Set Wallpaper capsule directly under the 9:16 card
+              // 2. Clean frosted dark visionOS Set button right beneath card (title lives bottom-left inside card in Geist)
               SizedBox(
                 width: math.max(pictureW, 256.0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Expanded(
-                      child: Text(
-                        _previewed.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VType.title2(color: Colors.white).copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.3,
-                          shadows: const [
-                            Shadow(color: Color(0xCC000000), blurRadius: 12, offset: Offset(0, 2)),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
                     VPress(
                       onTap: () => widget.onConfirmTheme(_previewed),
-                      tooltip: 'Set Wallpaper',
-                      child: Container(
-                        height: 34,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(VRadius.full),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 4)),
-                          ],
-                        ),
-                        alignment: Alignment.center,
+                      tooltip: 'Set',
+                      child: VGlass(
+                        material: VMaterial.elevated,
+                        radius: VRadius.full,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.check_rounded, size: 15, color: Colors.black),
+                            const Icon(Icons.check_rounded, size: 14, color: Colors.white),
                             const SizedBox(width: 5),
                             Text(
-                              'Set Wallpaper',
-                              style: VType.caption(color: Colors.black, weight: FontWeight.w700).copyWith(fontSize: 12.5),
+                              'Set',
+                              style: VType.geist(12.5, weight: FontWeight.w600, color: Colors.white),
                             ),
                           ],
                         ),
@@ -208,33 +195,96 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
                   child: child,
                 ),
                 child: SizedBox.expand(
-                  key: ValueKey(_previewed.assetPath),
-                  child: ThemePosterImage(theme: _previewed, filterQuality: FilterQuality.high),
+                  key: ValueKey(_previewed.videoPath ?? _previewed.assetPath),
+                  child: () {
+                    final vp = _previewed.videoPath;
+                    if (vp != null && vp.isNotEmpty) {
+                      final lf = _previewVideo ??= LiveFrames(themeMediaUrl(vp), width: 420, fps: 20, autoplay: true);
+                      return ValueListenableBuilder<ui.Image?>(
+                        valueListenable: lf.frame,
+                        builder: (_, img, __) => img == null
+                            ? const ColoredBox(color: Color(0xFF06070B))
+                            : NativeStageFrame(
+                                image: img,
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
+                                adaptiveStageFit: false,
+                              ),
+                      );
+                    }
+                    return ThemePosterImage(
+                      theme: _previewed,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.high,
+                      adaptiveStageFit: false,
+                    );
+                  }(),
                 ),
               ),
-              // Subtle top-to-bottom cinematic vignette for depth
+              // Subtle top/bottom vignette so bottom-left Fraunces title & top-left close stay razor crisp
               const IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x22000000), Color(0x00000000), Color(0x00000000), Color(0x33000000)],
-                      stops: [0.0, 0.22, 0.75, 1.0],
+                      colors: [Color(0x36000000), Color(0x00000000), Color(0x14000000), Color(0xC2000000)],
+                      stops: [0.0, 0.22, 0.58, 1.0],
                     ),
                   ),
                 ),
               ),
-              // Subtle top-left close button inside the card corner
+              // Clean uncaged top-left close glyph (no circle halo cage)
               Positioned(
-                left: 12,
-                top: 12,
-                child: VCircleButton(
-                  icon: Icons.close_rounded,
-                  size: 32,
-                  floating: true,
-                  tooltip: 'Close',
+                left: 10,
+                top: 10,
+                child: VPress(
                   onTap: widget.onCancel,
+                  tooltip: 'Close',
+                  child: const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: Center(
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: Colors.white,
+                        shadows: [Shadow(color: Color(0xCC000000), blurRadius: 8, offset: Offset(0, 1))],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Editorial Fraunces title + subtle index counter anchored bottom-left inside thumbnail
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 14,
+                child: IgnorePointer(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${(_themes.indexWhere((t) => t.id == _previewed.id).clamp(0, _themes.length - 1) + 1).toString().padLeft(2, '0')} / ${_themes.length.toString().padLeft(2, '0')}',
+                        style: VType.geist(9.5, weight: FontWeight.w500, color: const Color(0x99FFFFFF), letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _previewed.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: VType.fraunces(
+                          20.0,
+                          weight: FontWeight.w500,
+                          color: Colors.white,
+                          height: 1.12,
+                          letterSpacing: -0.35,
+                          shadows: const [Shadow(color: Color(0xD9000000), blurRadius: 10, offset: Offset(0, 2))],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               // Crisp 1px specular glass rim on the card edge
@@ -283,11 +333,11 @@ class _WindowlessThemeScrollerState extends State<WindowlessThemeScroller> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(6.5),
-            child: Image.asset(
-              t.assetPath,
-              height: _thumbH,
-              fit: BoxFit.cover,
+            child: ThemePosterImage(
+              theme: t,
+              fit: BoxFit.fill,
               filterQuality: FilterQuality.medium,
+              adaptiveStageFit: false,
             ),
           ),
         ),

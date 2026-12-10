@@ -34,7 +34,7 @@ class VWorkSurface extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(isMobile ? 56 : 0, 40, 0, 0),
+        padding: EdgeInsets.fromLTRB(0, isMobile ? 28 : 40, 0, 0),
         child: Column(
           children: [
             Center(

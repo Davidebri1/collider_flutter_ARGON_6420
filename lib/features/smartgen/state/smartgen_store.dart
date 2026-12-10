@@ -53,6 +53,9 @@ class SmartGenStore extends ChangeNotifier {
   List<SmartBoard> get boards => _boards.values.toList()
     ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
+  List<SmartCard> get allCards => _cards.values.toList()
+    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
   /// Cards directly on a board (not inside a canvas).
   /// Ordered by the persisted kanban position, then creation time.
   List<SmartCard> boardCards(String boardId, {String? status}) => _cards.values

@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/theme_def.dart';
 import '../vision/vision_tokens.dart';
 import 'theme_media_bundle.dart';
+import 'package:flutter/foundation.dart';
 
 enum ThemeBlurPreset {
   poster,
@@ -214,7 +214,7 @@ class ThemeBlurCache extends ChangeNotifier {
       final data = await ThemeMediaAssetBundle.instance.load(assetPath);
       if (data.lengthInBytes == 0) return null;
       final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
+      final codec = await ui.instantiateImageCodec(bytes);
       final frame = await codec.getNextFrame();
       codec.dispose();
       final img = frame.image;

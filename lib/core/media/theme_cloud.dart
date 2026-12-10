@@ -33,7 +33,7 @@ class ThemeCloud extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final cached = prefs.getString(_prefsKey);
       if (cached != null) _set(_parse(cached));
-    } catch (_) {}
+    } catch (e) { debugPrint('<swallowed error> ' + e.toString()); }
     await _fetch();
   }
 
@@ -67,14 +67,6 @@ class ThemeCloud extends ChangeNotifier {
   void _set(List<WallpaperTheme> t) {
     if (t.isEmpty) return;
     _themes = t;
-    // Pre-warm the middle CoverFlow neighborhood and initial themes in ThemeBlurCache
-    final mid = t.length ~/ 2;
-    final warm = <WallpaperTheme>{
-      ...t.take(6),
-      for (int i = mid - 3; i <= mid + 3; i++)
-        if (i >= 0 && i < t.length) t[i],
-    };
-    ThemeBlurCache.instance.prewarmThemes(warm);
     notifyListeners();
   }
 
