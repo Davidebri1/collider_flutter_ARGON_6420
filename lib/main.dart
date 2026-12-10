@@ -1,9 +1,9 @@
 import 'dart:ui' as ui;
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'core/vision/vision_kit.dart';
+import 'core/vision/vision_kit.dart' hide GlobalCupertinoLocalizations;
 import 'core/api/collider_api.dart';
 import 'features/music/music_widget.dart';
 import 'core/audio/music_player.dart';
@@ -25,7 +25,7 @@ import 'features/apps/apps_popup_pane.dart';
 import 'features/wallpaper/widgets/windowless_theme_scroller.dart';
 import 'features/drawers/settings_drawer.dart';
 import 'features/consensus/consensus_webview.dart';
-import 'features/smartgen/screens/smartgen_screen.dart';
+import 'features/smartgen/memex_pane.dart';
 import 'features/smartgen/state/smartgen_store.dart';
 import 'features/market/screens/market_screen.dart';
 import 'features/upgrade/screens/upgrade_screen.dart';
@@ -48,6 +48,8 @@ import 'core/platform/open_url.dart';
 import 'package:device_preview/device_preview.dart';
 import 'package:device_preview/presets.dart';
 import 'core/media/media_blur.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:memex/l10n/app_localizations.dart';
 
 Future<void> main() async {
   DevicePreviewBindingMixin.latchConfiguration(
@@ -78,6 +80,13 @@ class ColliderApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       title: 'Collider',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
@@ -1828,7 +1837,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: _activeDrawer == 'smartgen'
-                    ? SmartGenScreen(
+                    ? SmartGenMemexPane(
                         key: const ValueKey('drawer-smartgen'),
                         onClose: () => _requestSwitchSurface(null),
                         isPro: true,
