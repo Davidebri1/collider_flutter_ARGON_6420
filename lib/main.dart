@@ -438,7 +438,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     }
     final c = j.consensus;
     _isConsensusGenerating = !j.done;
-    _consensusRatio = c.status == 'done' && c.score.isNotEmpty ? c.score : 'Consensus';
+    _consensusRatio = (c.status == 'done' || j.done) && c.score.isNotEmpty ? c.score : 'Consensus';
     _consensusSummary = c.line.isNotEmpty || !_lineFailed.contains(j.id) ? c.line : c.summary;
     if (j.done && _needsLines(j)) _ensureLines(j);
   }
@@ -1185,15 +1185,15 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         const {'apps', 'settings', 'history', 'upgrade', 'skills', 'consensus'}.contains(_activeDrawer);
     final screenW = MediaQuery.sizeOf(context).width;
     final screenH = MediaQuery.sizeOf(context).height;
-    // On mobile, SideNavRail sits in upper-left negative space so the centered Ticker gets generous width.
-    final availW = screenW - (isMobile ? 20.0 : (railVisible ? 140.0 : 24.0));
+    // Enforce generous spatial margins on all sides (no edge-to-edge stretching) and demure height.
+    final availW = screenW - (isMobile ? 56.0 : (railVisible ? 164.0 : 56.0));
     final tickerW = sideBySide
-        ? availW.clamp(280.0, 620.0)
+        ? availW.clamp(260.0, 580.0)
         : (media
-            ? (isMobile ? availW.clamp(280.0, 380.0) : (screenW - (railVisible ? 140.0 : 48.0)).clamp(320.0, 780.0))
-            : availW.clamp(280.0, 420.0));
-    final leftColW = (tickerW * 0.45).clamp(136.0, 260.0);
-    final tickerH = (screenH * (media && _mediaExpanded ? 0.40 : 0.38)).clamp(230.0, 340.0);
+            ? (isMobile ? availW.clamp(260.0, 340.0) : (screenW - (railVisible ? 164.0 : 56.0)).clamp(320.0, 740.0))
+            : availW.clamp(260.0, 380.0));
+    final leftColW = (tickerW * 0.44).clamp(132.0, 240.0);
+    final tickerH = (screenH * (media && _mediaExpanded ? 0.34 : 0.32)).clamp(216.0, 276.0);
 
     final Widget conversation = AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
@@ -1371,27 +1371,29 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         enabled: resting,
                         child: SafeArea(
                     bottom: false,
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: Padding(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Center(
-                              child: AnimatedSize(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Decoupled Ticker container: fixed anchor above Composer so opening + Options or typing never pushes panels upward.
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 112,
+                          child: Center(
+                            child: AnimatedSize(
                                 duration: const Duration(milliseconds: 240),
                                 curve: Curves.easeOutCubic,
                                 alignment: Alignment.bottomCenter,
                                 child: Container(
                                   constraints: BoxConstraints(
                                     maxWidth: tickerW,
-                                    // Capped to <= 38% screen height per user specification (40% max height)
+                                    // Capped to <= 34% screen height for demure framing
                                     maxHeight: tickerH,
                                   ),
                                   width: sideBySide ? tickerW : null,
                                   height: sideBySide ? tickerH : null,
-                                  margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 12 : 24)),
+                                  margin: EdgeInsets.symmetric(horizontal: sideBySide ? 0 : (isMobile ? 28 : 24)),
                                   child: RepaintBoundary(
                                     child: VGlass(
                                       radius: VRadius.card,
@@ -1441,13 +1443,18 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Center(
-                              child: RepaintBoundary(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(maxWidth: availW.clamp(270.0, 340.0)),
-                                  child: FloatingPrompt(
+                          ),
+                        ),
+                        // Independent Home Composer bar anchored below Ticker: + Options open in OverlayPortal without pushing the Ticker.
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 4,
+                          child: Center(
+                            child: RepaintBoundary(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: availW.clamp(248.0, 296.0)),
+                                child: FloatingPrompt(
                                   summoned: _isComposerSummoned,
                                   busy: _busy,
                                   mode: _mode,
@@ -1468,10 +1475,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                 ),
                               ),
                             ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),

@@ -86,10 +86,11 @@ class ConsensusResult {
       [this.groups = const [], this.chains = const {}, this.tieBasis = '', this.line = '']);
   factory ConsensusResult.fromJson(Map<String, dynamic>? j) {
     final dissent = j?['dissent'], groups = j?['groups'], chains = j?['chains'];
+    final score = _s(j?['score']);
     return ConsensusResult(
-      j?['status'] == null ? 'pending' : _s(j!['status']),
+      j?['status'] == null ? (score.isNotEmpty ? 'done' : 'pending') : _s(j!['status']),
       _s(j?['summary']),
-      _s(j?['score']),
+      score,
       [for (final e in (dissent is List ? dissent : const [])) _s(e)],
       _s(j?['need']),
       [for (final g in (groups is List ? groups : const [])) if (g is List) [for (final m in g) _s(m)]],
