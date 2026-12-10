@@ -22,6 +22,7 @@ class HistoryPane extends StatefulWidget {
   final ValueChanged<ConversationHistorySession> onLoad;
   final VoidCallback onClose;
   final VoidCallback? onUpdated;
+  final VoidCallback? onCompareModels;
   final bool autoFocusSearch;
   final bool focusSearch;
 
@@ -32,6 +33,7 @@ class HistoryPane extends StatefulWidget {
     required this.onLoad,
     required this.onClose,
     this.onUpdated,
+    this.onCompareModels,
     this.autoFocusSearch = false,
     this.focusSearch = false,
   });
@@ -178,6 +180,33 @@ class _HistoryPaneState extends State<HistoryPane> {
                       style: VType.headline().copyWith(fontSize: 12.5),
                     ),
                   ),
+                  if (widget.onCompareModels != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: VPress(
+                        onTap: widget.onCompareModels,
+                        tooltip: 'Select multiple models and compare',
+                        child: Container(
+                          height: 24,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: const Color(0x1EFFFFFF),
+                            borderRadius: BorderRadius.circular(VRadius.full),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.view_column_rounded, size: 13, color: VColors.textPrimary),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Compare',
+                                style: VType.caption(weight: FontWeight.w600, color: VColors.textPrimary).copyWith(fontSize: 10.8),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   VCircleButton(
                     icon: _selecting ? Icons.delete_outline_rounded : Icons.checklist_rounded,
                     size: 24,
@@ -216,11 +245,14 @@ class _HistoryPaneState extends State<HistoryPane> {
           // Model Selector Bar for isolated 1-on-1 threads
           SizedBox(
             height: 28,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              children: [
+            child: EdgeFade(
+              fadeHeight: 14,
+              axis: Axis.horizontal,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                children: [
                 Padding(
                   padding: const EdgeInsets.only(right: 5),
                   child: VChip(
@@ -241,6 +273,7 @@ class _HistoryPaneState extends State<HistoryPane> {
                     ),
                   ),
               ],
+            ),
             ),
           ),
           const SizedBox(height: 4),

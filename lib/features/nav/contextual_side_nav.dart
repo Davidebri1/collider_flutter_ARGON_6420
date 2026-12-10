@@ -380,40 +380,36 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
           onChanged: (v) => setState(() => _chatQuery = v),
         ),
         const SizedBox(height: 6),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            children: [
-              for (final f in filters) ...[
-                VPress(
-                  onTap: () => setState(() => _globalSearchFilter = f.$1),
-                  child: AnimatedContainer(
-                    duration: VMotion.fast,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: _globalSearchFilter == f.$1 ? const Color(0x30FFFFFF) : const Color(0x12FFFFFF),
-                      borderRadius: BorderRadius.circular(VRadius.full),
-                      border: Border.all(
-                        color: _globalSearchFilter == f.$1 ? const Color(0x55FFFFFF) : const Color(0x18FFFFFF),
-                        width: 0.75,
-                      ),
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final f in filters)
+              VPress(
+                onTap: () => setState(() => _globalSearchFilter = f.$1),
+                child: AnimatedContainer(
+                  duration: VMotion.fast,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _globalSearchFilter == f.$1 ? const Color(0x30FFFFFF) : const Color(0x12FFFFFF),
+                    borderRadius: BorderRadius.circular(VRadius.full),
+                    border: Border.all(
+                      color: _globalSearchFilter == f.$1 ? const Color(0x55FFFFFF) : const Color(0x18FFFFFF),
+                      width: 0.75,
                     ),
-                    child: Text(
-                      f.$2,
-                      maxLines: 1,
-                      softWrap: false,
-                      style: VType.metaCaption(
-                        weight: FontWeight.w600,
-                        color: _globalSearchFilter == f.$1 ? VColors.textPrimary : VColors.textSecondary,
-                      ),
+                  ),
+                  child: Text(
+                    f.$2,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: VType.metaCaption(
+                      weight: FontWeight.w600,
+                      color: _globalSearchFilter == f.$1 ? VColors.textPrimary : VColors.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(width: 5),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
         const SizedBox(height: 6),
         Expanded(
@@ -436,7 +432,11 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
                         for (final t in liveThreads.take(6))
                           VSidebarItem(
                             icon: Icons.bolt_rounded,
-                            label: '${t.modelDef.label}: ${t.summary}',
+                            label: t.summary.trim().isNotEmpty
+                                ? '${t.modelDef.label}: ${t.summary.trim()}'
+                                : t.conversation.any((m) => m.sender == 'model' && m.text.trim().isNotEmpty)
+                                    ? '${t.modelDef.label}: ${t.conversation.lastWhere((m) => m.sender == 'model' && m.text.trim().isNotEmpty).text.trim()}'
+                                    : t.modelDef.label,
                             selected: widget.expandedModelId == t.modelDef.id,
                             onTap: () => widget.onSelectTickerModel?.call(t.modelDef.id),
                           ),

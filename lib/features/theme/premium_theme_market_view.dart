@@ -411,9 +411,13 @@ class _PremiumThemeMarketViewState extends State<PremiumThemeMarketView> with Si
                         child: _shown.isEmpty
                             ? Center(
                                 key: const ValueKey('market-empty'),
-                                child: Text(
-                                  ThemeCloud.instance.failed ? 'The wallpapers could not be loaded.' : 'No matching wallpapers',
-                                  style: VType.callout(color: VColors.textSecondary),
+                                child: Padding(
+                                  padding: EdgeInsets.only(left: isMobile ? 88 : 0, right: 16),
+                                  child: Text(
+                                    ThemeCloud.instance.failed ? 'The wallpapers could not be loaded.' : 'No matching wallpapers',
+                                    textAlign: TextAlign.center,
+                                    style: VType.callout(color: VColors.textSecondary),
+                                  ),
                                 ),
                               )
                             : LayoutBuilder(

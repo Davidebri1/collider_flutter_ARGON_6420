@@ -94,6 +94,24 @@ class _ThemePosterImageState extends State<ThemePosterImage> {
         }
         final resolvedFit = widget.adaptiveStageFit ? BoxFit.contain : widget.fit;
         final net = widget.theme.assetPath.startsWith('http');
+        final idx = widget.theme.assetPath.indexOf('/free/');
+        final fallbackName = idx >= 0
+            ? (widget.theme.assetPath.substring(idx + 6).split('?').first == 'visionos_living_room.png'
+                ? 'cabin.jpg'
+                : widget.theme.assetPath.substring(idx + 6).split('?').first)
+            : '';
+        final Widget assetFallback = fallbackName.isNotEmpty
+            ? Image.asset(
+                'assets/themes/free/$fallbackName',
+                fit: resolvedFit,
+                width: double.infinity,
+                height: double.infinity,
+                gaplessPlayback: true,
+                filterQuality: widget.filterQuality,
+                errorBuilder: (_, __, ___) =>
+                    widget.placeholder ?? const ColoredBox(color: Color(0xFF0B0D13)),
+              )
+            : (widget.placeholder ?? const ColoredBox(color: Color(0xFF0B0D13)));
         final rawChild = net
             ? Image.network(
                 widget.theme.assetPath,
@@ -103,12 +121,7 @@ class _ThemePosterImageState extends State<ThemePosterImage> {
                 gaplessPlayback: true,
                 filterQuality: widget.filterQuality,
                 frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
-                errorBuilder: (_, __, ___) =>
-                    widget.placeholder ??
-                    Container(
-                      color: const Color(0xFF1A1B22),
-                      child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
-                    ),
+                errorBuilder: (_, __, ___) => assetFallback,
               )
             : Image.asset(
                 widget.theme.assetPath,
@@ -118,12 +131,7 @@ class _ThemePosterImageState extends State<ThemePosterImage> {
                 gaplessPlayback: true,
                 filterQuality: widget.filterQuality,
                 frameBuilder: widget.placeholder == null ? null : (_, child, frame, sync) => frame == null && !sync ? widget.placeholder! : child,
-                errorBuilder: (_, __, ___) =>
-                    widget.placeholder ??
-                    Container(
-                      color: const Color(0xFF1A1B22),
-                      child: const Icon(Icons.wallpaper_rounded, color: Colors.white38),
-                    ),
+                errorBuilder: (_, __, ___) => assetFallback,
               );
         if (!widget.adaptiveStageFit) return rawChild;
         return ColoredBox(color: const Color(0xFF07080B), child: rawChild);

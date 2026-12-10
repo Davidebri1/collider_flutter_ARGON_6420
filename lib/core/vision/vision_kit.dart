@@ -384,8 +384,8 @@ class VCircleButton extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? VColors.fillActive : (floating ? VColors.glassElevated : VColors.fillCell),
-        border: Border.all(color: selected ? const Color(0x4DFFFFFF) : const Color(0x22FFFFFF), width: 0.6),
+        color: selected ? VColors.fillActive : (floating ? VColors.glassElevated : Colors.transparent),
+        border: selected ? Border.all(color: const Color(0x4DFFFFFF), width: 0.6) : null,
       ),
       alignment: Alignment.center,
       child: Icon(

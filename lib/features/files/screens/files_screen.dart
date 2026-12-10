@@ -455,10 +455,7 @@ class _FilesScreenState extends State<FilesScreen> {
       return VPress(
         onTap: onTap,
         child: Container(
-          height: 28,
-          margin: const EdgeInsets.only(right: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 11),
-          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
             color: on ? const Color(0x36FFFFFF) : const Color(0x16FFFFFF),
             borderRadius: BorderRadius.circular(14),
@@ -477,23 +474,21 @@ class _FilesScreenState extends State<FilesScreen> {
       );
     }
 
-    return SizedBox(
-      height: 30,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: [
-            pill('All', _view.source == 'home' && _view.kind == null, () => _go(const _View('home'))),
-            for (final s in _sources)
-              pill(s.label, _view.source == s.key && _view.kind == null, () => _go(_View(s.key))),
-            for (final k in _kinds)
-              pill(k.label, _view.kind == k.key, () {
-                final next = _View(_view.source, kind: _view.kind == k.key ? null : k.key, model: _view.model);
-                if (!next.same(_view)) _go(next);
-              }),
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          pill('All', _view.source == 'home' && _view.kind == null, () => _go(const _View('home'))),
+          for (final s in _sources)
+            pill(s.label, _view.source == s.key && _view.kind == null, () => _go(_View(s.key))),
+          for (final k in _kinds)
+            pill(k.label, _view.kind == k.key, () {
+              final next = _View(_view.source, kind: _view.kind == k.key ? null : k.key, model: _view.model);
+              if (!next.same(_view)) _go(next);
+            }),
+        ],
       ),
     );
   }
@@ -1158,6 +1153,14 @@ class _FileRow extends StatelessWidget {
   final VoidCallback? onLongPress;
   const _FileRow({required this.file, required this.api, required this.onTap, this.onLongPress});
 
+  static String _prettyName(String raw) {
+    try {
+      return Uri.decodeComponent(raw);
+    } catch (_) {
+      return raw.replaceAll('%20', ' ');
+    }
+  }
+
   static String _size(int b) {
     if (b <= 0) return '';
     if (b < 1024) return '$b B';
@@ -1182,7 +1185,7 @@ class _FileRow extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: _N.text(13.0, FontWeight.w500, _N.title)),
+              Text(_prettyName(file.name), maxLines: 2, overflow: TextOverflow.ellipsis, style: _N.text(13.0, FontWeight.w500, _N.title)),
               if (meta.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: _N.text(11.0, FontWeight.w400, _N.hint)),

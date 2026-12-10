@@ -476,6 +476,19 @@ select.f:focus, input.f:focus, textarea.f:focus {
     flex: 1 1 130px !important;
     max-width: none !important;
   }
+  .prompt-ctrl-bar {
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  .prompt-ctrl-bar select.f,
+  .prompt-ctrl-bar input.f {
+    flex: 1 1 100% !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
 }
 </style>
 </head>
@@ -484,7 +497,7 @@ select.f:focus, input.f:focus, textarea.f:focus {
 <aside class="sidebar">
   <div class="brand">
     <span class="brand-title">Preferences</span>
-    <span class="brand-port" id="port-badge">6420</span>
+    <span class="brand-port" id="port-badge">6426</span>
   </div>
   <div class="side-search">
     <input type="text" id="global-filter" placeholder="Filter settings...">
@@ -1036,7 +1049,8 @@ function makePromptControl({ listKey, label, tip, value, defaultPresets, onChang
   }
 
   const bar = document.createElement('div');
-  bar.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1;max-width:520px;justify-content:flex-end';
+  bar.className = 'prompt-ctrl-bar';
+  bar.style.cssText = 'display:flex;align-items:center;gap:6px;flex:1;max-width:520px;justify-content:flex-end;flex-wrap:wrap';
 
   const sel = document.createElement('select');
   sel.className = 'f';

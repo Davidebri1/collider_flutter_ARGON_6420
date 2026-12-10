@@ -182,52 +182,52 @@ class _ConversationViewState extends State<ConversationView> {
         if (!widget.attached)
           Padding(
             padding: const EdgeInsets.fromLTRB(6, 2, 0, 5),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
                         item.displayTitle,
+                        maxLines: 2,
+                        softWrap: true,
+                        overflow: TextOverflow.fade,
+                        style: VType.headline().copyWith(fontSize: 13.0, height: 1.22),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Builder(builder: (c) => VCircleButton(icon: Icons.more_horiz_rounded, size: 22, tooltip: 'More', onTap: () => _menu(c))),
+                    VCircleButton(icon: Icons.close_rounded, size: 22, tooltip: 'Close', onTap: widget.onClose),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: item.modelDef.providerColor,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        item.modelDef.label,
                         maxLines: 1,
                         softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: VType.headline().copyWith(fontSize: 13.5, height: 1.25),
+                        overflow: TextOverflow.fade,
+                        style: VType.caption(
+                          color: Color.lerp(VColors.textSecondary, item.modelDef.providerColor, 0.35) ?? VColors.textSecondary,
+                          weight: FontWeight.w600,
+                        ).copyWith(fontSize: 11.5),
                       ),
-                      Row(
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            margin: const EdgeInsets.only(right: 5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: item.modelDef.providerColor,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              item.modelDef.label,
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: VType.caption(
-                                color: Color.lerp(VColors.textSecondary, item.modelDef.providerColor, 0.35) ?? VColors.textSecondary,
-                                weight: FontWeight.w600,
-                              ).copyWith(fontSize: 11.5),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Builder(builder: (c) => VCircleButton(icon: Icons.more_horiz_rounded, size: 26, tooltip: 'More', onTap: () => _menu(c))),
-                const SizedBox(width: 4),
-                VCircleButton(icon: Icons.close_rounded, size: 26, tooltip: 'Close', onTap: widget.onClose),
               ],
             ),
           ),

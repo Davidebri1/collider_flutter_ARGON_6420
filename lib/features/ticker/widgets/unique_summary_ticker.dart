@@ -162,6 +162,7 @@ class UniqueSummaryTicker extends StatelessWidget {
   final VoidCallback? onOpenConsensusMap;
   final bool compact;
   final bool edgeFade;
+  final int maxPerRow;
 
   const UniqueSummaryTicker({
     super.key,
@@ -175,6 +176,7 @@ class UniqueSummaryTicker extends StatelessWidget {
     this.onOpenConsensusMap,
     this.compact = false,
     this.edgeFade = true,
+    this.maxPerRow = 3,
   });
 
   @override
@@ -202,7 +204,7 @@ class UniqueSummaryTicker extends StatelessWidget {
         child: AnimatedContainer(
           duration: VMotion.fast,
           curve: Curves.easeOutCubic,
-          padding: EdgeInsets.fromLTRB(compact ? 7 : 9, 6, compact ? 7 : 9, 7),
+          padding: EdgeInsets.fromLTRB(compact ? 7 : 8, 5, compact ? 7 : 8, 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             color: isGroupSelected ? const Color(0x16FFFFFF) : const Color(0x06000000),
@@ -230,54 +232,62 @@ class UniqueSummaryTicker extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  if (isWinner)
-                    VPress(
-                      onTap: onOpenConsensusMap,
-                      tooltip: 'View viewpoint map',
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                        margin: const EdgeInsets.only(right: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0A0A0D),
-                          borderRadius: BorderRadius.circular(VRadius.full),
-                          border: Border.all(color: const Color(0x99FFFFFF), width: 0.75),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x44FFFFFF), blurRadius: 8, spreadRadius: -1),
-                            BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
-                          ],
-                        ),
-                        child: Text(
-                          'Consensus',
-                          style: VType.caption(
-                            weight: FontWeight.w700,
-                            color: Colors.white,
-                          ).copyWith(
-                            fontSize: compact ? 10.0 : 10.8,
-                            height: 1.15,
-                            letterSpacing: 0.1,
+                  Expanded(
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (isWinner)
+                          VPress(
+                            onTap: onOpenConsensusMap,
+                            tooltip: 'View viewpoint map',
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A0A0D),
+                                borderRadius: BorderRadius.circular(VRadius.full),
+                                border: Border.all(color: const Color(0x99FFFFFF), width: 0.75),
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x44FFFFFF), blurRadius: 8, spreadRadius: -1),
+                                  BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
+                                ],
+                              ),
+                              child: Text(
+                                'Consensus',
+                                style: VType.caption(
+                                  weight: FontWeight.w700,
+                                  color: Colors.white,
+                                ).copyWith(
+                                  fontSize: compact ? 9.8 : 10.6,
+                                  height: 1.15,
+                                  letterSpacing: 0.1,
+                                ),
+                              ),
+                            ),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isWinner ? const Color(0x28FFFFFF) : const Color(0x14FFFFFF),
+                            borderRadius: BorderRadius.circular(VRadius.full),
+                          ),
+                          child: Text(
+                            ratioLabel,
+                            style: VType.caption(
+                              weight: FontWeight.w600,
+                              color: isWinner ? Colors.white : VColors.textSecondary,
+                            ).copyWith(
+                              fontSize: compact ? 10.0 : 10.8,
+                              height: 1.15,
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: isWinner ? const Color(0x28FFFFFF) : const Color(0x14FFFFFF),
-                      borderRadius: BorderRadius.circular(VRadius.full),
-                    ),
-                    child: Text(
-                      ratioLabel,
-                      style: VType.caption(
-                        weight: FontWeight.w600,
-                        color: isWinner ? Colors.white : VColors.textSecondary,
-                      ).copyWith(
-                        fontSize: compact ? 10.2 : 11.0,
-                        height: 1.15,
-                      ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
-                  if (onToggleGroup != null)
+                  if (onToggleGroup != null) ...[
+                    const SizedBox(width: 4),
                     VPress(
                       onTap: () => onToggleGroup!(groupIds),
                       tooltip: isGroupSelected ? 'Exclude group from reply' : 'Include group in reply',
@@ -308,9 +318,10 @@ class UniqueSummaryTicker extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               // Summary Header Text (flows cleanly inside column card)
               Text(
                 g.summary,
@@ -318,11 +329,11 @@ class UniqueSummaryTicker extends StatelessWidget {
                   color: isGroupSelected ? VColors.textPrimary : VColors.textSecondary,
                   weight: FontWeight.w500,
                 ).copyWith(
-                  fontSize: compact ? 11.8 : 12.6,
-                  height: 1.32,
+                  fontSize: compact ? 11.4 : 12.0,
+                  height: 1.24,
                 ),
               ),
-              const SizedBox(height: 7),
+              const SizedBox(height: 5),
               // Colored Model Abbreviation Badges
               Wrap(
                 spacing: 4,
@@ -346,7 +357,7 @@ class UniqueSummaryTicker extends StatelessWidget {
     // Establish hierarchy across side-by-side columns; wrap cleanly into additional rows below (never scroll horizontally).
     // When split beside an open ConversationView (`compact`), give each group the full left column width so text stays readable;
     // in Home columnar view, show 2-3 columns side-by-side horizontally.
-    final int perRow = compact ? 1 : (groups.length <= 1 ? 1 : (groups.length == 3 ? 3 : 2));
+    final int perRow = compact ? 1 : (groups.length <= 1 ? 1 : groups.length.clamp(1, maxPerRow));
     final rowsList = <List<int>>[];
     for (int i = 0; i < groups.length; i += perRow) {
       rowsList.add([for (int j = i; j < i + perRow && j < groups.length; j++) j]);
@@ -360,26 +371,60 @@ class UniqueSummaryTicker extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!compact && onOpenConsensusMap != null && totalModels > 1)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 1, 2, 5),
+                child: Row(
+                  children: [
+                    Text(
+                      '$totalModels models',
+                      style: VType.caption(color: VColors.textTertiary, weight: FontWeight.w500).copyWith(fontSize: 10.8),
+                    ),
+                    const Spacer(),
+                    VPress(
+                      onTap: onOpenConsensusMap,
+                      tooltip: 'Viewpoint Map',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0x18FFFFFF),
+                          borderRadius: BorderRadius.circular(VRadius.full),
+                          border: Border.all(color: const Color(0x2EFFFFFF), width: 0.6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.hub_outlined, size: 12, color: VColors.textPrimary),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Map',
+                              style: VType.caption(weight: FontWeight.w600, color: VColors.textPrimary).copyWith(fontSize: 10.8),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             for (int r = 0; r < rowsList.length; r++) ...[
               if (r > 0) const SizedBox(height: 6),
               if (perRow == 1)
                 buildColumn(rowsList[r][0], groups[rowsList[r][0]])
               else
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (int c = 0; c < rowsList[r].length; c++) ...[
-                        if (c > 0) const SizedBox(width: 6),
-                        Expanded(child: buildColumn(rowsList[r][c], groups[rowsList[r][c]])),
-                      ],
-                      if (rowsList[r].length < perRow)
-                        for (int pad = rowsList[r].length; pad < perRow; pad++) ...[
-                          const SizedBox(width: 6),
-                          const Spacer(),
-                        ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (int c = 0; c < rowsList[r].length; c++) ...[
+                      if (c > 0) const SizedBox(width: 6),
+                      Expanded(child: buildColumn(rowsList[r][c], groups[rowsList[r][c]])),
                     ],
-                  ),
+                    if (rowsList[r].length < perRow)
+                      for (int pad = rowsList[r].length; pad < perRow; pad++) ...[
+                        const SizedBox(width: 6),
+                        const Spacer(),
+                      ],
+                  ],
                 ),
             ],
           ],

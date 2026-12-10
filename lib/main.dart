@@ -454,11 +454,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           ..clear()
           ..addAll(answeredIds)
           ..addAll(mediaIds);
-        if (!_userClosedSideBySide &&
-            (_expandedModelIds.isEmpty || !answeredIds.contains(_expandedModelIds.first))) {
-          _expandedModelIds
-            ..clear()
-            ..add(answeredIds.first);
+        if (_expandedModelIds.isNotEmpty && !answeredIds.contains(_expandedModelIds.first)) {
+          _expandedModelIds.clear();
         }
       }
     }
@@ -1299,10 +1296,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     final isMobile = MediaQuery.of(context).size.width < 768;
 
     final rawOpenId = _expandedModelIds.isEmpty ? null : _expandedModelIds.first;
-    final TickerItem? openItem = activePills.where((p) => p.modelDef.id == rawOpenId).firstOrNull ??
-        (!_userClosedSideBySide && activePills.any((p) => p.conversation.length > 1)
-            ? activePills.where((p) => p.conversation.length > 1).first
-            : null);
+    final TickerItem? openItem = rawOpenId == null
+        ? null
+        : activePills.where((p) => p.modelDef.id == rawOpenId).firstOrNull;
     final openId = openItem?.modelDef.id;
     final sideBySide = openItem != null && !media;
     final railVisible = _railVisible;
@@ -1311,14 +1307,16 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
         const {'apps', 'settings', 'history', 'upgrade', 'skills', 'consensus'}.contains(_activeDrawer);
     final screenW = MediaQuery.sizeOf(context).width;
     final screenH = MediaQuery.sizeOf(context).height;
-    // Fixed compact spatial bounds: narrow idle pill + balanced active columns so wallpaper breathes.
+    // Fixed compact spatial bounds: narrow idle pill + balanced active columns so wallpaper breathes and left rail never collides.
     final bool isIdleHome = _tickerItems.isEmpty && !sideBySide && !media && !_choosing;
-    final availW = screenW - (isMobile ? 36.0 : (railVisible ? 164.0 : 56.0));
+    final leftRailPad = isMobile && railVisible && !isIdleHome ? 64.0 : 0.0;
+    final rightRailPad = isMobile && railVisible && !isIdleHome ? 8.0 : 0.0;
+    final availW = screenW - (isMobile ? (leftRailPad + rightRailPad + 16.0) : (railVisible ? 164.0 : 56.0));
     final homeW = isIdleHome
-        ? (isMobile ? 274.0.clamp(246.0, availW) : 420.0)
-        : (isMobile ? (sideBySide ? 328.0 : 312.0).clamp(276.0, availW) : 560.0);
-    final leftColW = (homeW * 0.48).clamp(146.0, 240.0);
-    final homeMaxH = (screenH * (media && _mediaExpanded ? 0.42 : 0.46)).clamp(270.0, 386.0);
+        ? (isMobile ? 274.0.clamp(246.0, screenW - 36.0) : 420.0)
+        : (isMobile ? (sideBySide ? 316.0 : 304.0).clamp(256.0, availW) : 560.0);
+    final leftColW = (homeW * 0.45).clamp(132.0, 232.0);
+    final homeMaxH = (screenH * (media && _mediaExpanded ? 0.42 : 0.46)).clamp(274.0, 404.0);
     final currentJob = _currentJobId == null ? null : _jobsById[_currentJobId];
     final ribbonModels = [
       for (final item in activePills)
@@ -1416,6 +1414,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                   onToggleGroup: _toggleGroupModels,
                   onOpenConsensusMap: () => setState(() => _activeDrawer = 'consensus'),
                   compact: openItem != null,
+                  maxPerRow: isMobile ? 2 : 3,
                 ),
         ),
         if (idlePills.isNotEmpty || _choosing)
@@ -1517,8 +1516,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         // Consolidated single fixed-anchor Home wrapper: columns/split pane above + single end-to-end Composer + collapsible model ribbon below.
                         if (media || _tickerItems.isNotEmpty || _isComposerSummoned || _choosing || sideBySide)
                           Positioned(
-                            left: 0,
-                            right: 0,
+                            left: leftRailPad,
+                            right: rightRailPad,
                             bottom: 78,
                             child: Center(
                               child: Container(
@@ -1583,7 +1582,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                                                           )
                                                         : Container(
                                                             key: const ValueKey('home-columns'),
-                                                            constraints: BoxConstraints(maxHeight: (homeMaxH - 134.0).clamp(132.0, 204.0)),
+                                                            constraints: BoxConstraints(maxHeight: (homeMaxH - 116.0).clamp(158.0, 256.0)),
                                                             child: ClipRect(child: rows),
                                                           ),
                                               ),
@@ -1698,6 +1697,11 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 sessions: _globalHistorySessions,
                 job: (id) => _jobsById[id],
                 onLoad: (sess) => _loadAndExpandSession(sess),
+                onCompareModels: () => setState(() {
+                  _activeDrawer = null;
+                  _isComposerSummoned = true;
+                  _choosing = true;
+                }),
                 onClose: () => setState(() => _activeDrawer = null),
                 onUpdated: () => _reloadHistory(forceRefresh: true),
               ),
@@ -1797,7 +1801,10 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             Positioned.fill(
               child: SettingsDrawer(
                 onClose: () {
-                  setState(() => _activeDrawer = null);
+                  setState(() {
+                    _activeDrawer = null;
+                    _isComposerSummoned = true;
+                  });
                   ColliderApi.instance.loadRoster().then((ok) {
                     if (mounted && ok) setState(() {});
                   });
@@ -2055,8 +2062,22 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                         _toggleComposer();
                       }
                     },
-                    onApps: () => setState(() => _activeDrawer == 'apps' ? _activeDrawer = null : _openDrawer('apps')),
-                    onSettings: () => setState(() => _activeDrawer == 'settings' ? _activeDrawer = null : _openDrawer('settings')),
+                    onApps: () => setState(() {
+                      if (_activeDrawer == 'apps') {
+                        _activeDrawer = null;
+                        _isComposerSummoned = true;
+                      } else {
+                        _openDrawer('apps');
+                      }
+                    }),
+                    onSettings: () => setState(() {
+                      if (_activeDrawer == 'settings') {
+                        _activeDrawer = null;
+                        _isComposerSummoned = true;
+                      } else {
+                        _openDrawer('settings');
+                      }
+                    }),
                     activeDrawer: _activeDrawer,
                   ),
                 ),

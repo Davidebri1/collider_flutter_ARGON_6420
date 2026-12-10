@@ -234,10 +234,14 @@ class _SettingsDrawerState extends State<SettingsDrawer> with SingleTickerProvid
             ),
           ],
           const Spacer(),
-          VPress(
-            onTap: _handleClose,
-            tooltip: 'Close',
-            child: const Icon(Icons.close_rounded, size: 18, color: Color(0xCCFFFFFF), shadows: _projShadow),
+          Semantics(
+            button: true,
+            label: 'Close Settings',
+            child: VPress(
+              onTap: _handleClose,
+              tooltip: 'Close Settings',
+              child: const Icon(Icons.close_rounded, size: 18, color: Color(0xCCFFFFFF), shadows: _projShadow),
+            ),
           ),
         ]),
       );

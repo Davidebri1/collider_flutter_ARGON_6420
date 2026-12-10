@@ -53,14 +53,30 @@ class ThemeMediaAssetBundle extends AssetBundle {
     return f;
   }
 
+  static String? localFreeAssetPath(String url) {
+    final idx = url.indexOf('/free/');
+    if (idx < 0) return null;
+    var name = url.substring(idx + 6).split('?').first;
+    if (name == 'visionos_living_room.png') name = 'cabin.jpg';
+    return name.isEmpty ? null : 'assets/themes/free/$name';
+  }
+
   Future<ByteData> _fetch(String url) async {
-    final res = await _dio.get<List<int>>(url);
-    final data = res.data;
-    if (res.statusCode != 200 || data == null || data.isEmpty) {
-      throw StateError('ThemeMediaAssetBundle: ${res.statusCode} for $url');
+    try {
+      final res = await _dio.get<List<int>>(url);
+      final data = res.data;
+      if (res.statusCode == 200 && data != null && data.isNotEmpty) {
+        final bytes = data is Uint8List ? data : Uint8List.fromList(data);
+        return ByteData.sublistView(bytes);
+      }
+    } catch (_) {}
+    final local = localFreeAssetPath(url);
+    if (local != null) {
+      try {
+        return await _fallback.load(local);
+      } catch (_) {}
     }
-    final bytes = data is Uint8List ? data : Uint8List.fromList(data);
-    return ByteData.sublistView(bytes);
+    throw StateError('ThemeMediaAssetBundle: failed to load $url');
   }
 
   @override
