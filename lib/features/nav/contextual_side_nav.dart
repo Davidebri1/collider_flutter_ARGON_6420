@@ -275,7 +275,7 @@ class _ContextualSideNavState extends State<ContextualSideNav> {
         if (liveMatches.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            child: Text('Live Ticker', style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w600)),
+            child: Text('Active Threads', style: VType.metaCaption(color: VColors.textTertiary, weight: FontWeight.w600)),
           ),
           for (final t in liveMatches.take(4))
             VSidebarItem(

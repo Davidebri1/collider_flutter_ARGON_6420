@@ -4,22 +4,22 @@ import 'package:flutter/foundation.dart';
 class LiveFrames {
   static final ValueNotifier<bool> windowFocused = ValueNotifier<bool>(true);
 
-  factory LiveFrames(String url, {int width = 0, int fps = 0, bool wantAmbient = false}) {
+  factory LiveFrames(String url, {int width = 0, int fps = 0, bool wantAmbient = false, bool autoplay = true}) {
     final existing = _pool.remove(url);
     if (existing != null) {
       _pool[url] = existing;
       existing._refs++;
       existing.width = 0;
       if (wantAmbient) existing._ambientRefs++;
-      existing.play();
+      if (autoplay) existing.play();
       return existing;
     }
-    final created = LiveFrames._internal(url, width: 0, fps: 0, wantAmbient: wantAmbient);
+    final created = LiveFrames._internal(url, width: 0, fps: 0, wantAmbient: wantAmbient, autoplay: autoplay);
     _pool[url] = created;
     return created;
   }
 
-  LiveFrames._internal(this.url, {this.width = 0, int fps = 0, bool wantAmbient = false})
+  LiveFrames._internal(this.url, {this.width = 0, int fps = 0, bool wantAmbient = false, bool autoplay = true})
       : _ambientRefs = wantAmbient ? 1 : 0;
 
   static final Map<String, LiveFrames> _pool = {};

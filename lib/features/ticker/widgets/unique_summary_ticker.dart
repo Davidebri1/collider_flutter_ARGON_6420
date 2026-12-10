@@ -1,6 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/vision/vision_kit.dart';
+import '../../../models/model_def.dart';
 import '../../../models/ticker_item.dart';
+
+/// Compact recognizable badge name/abbreviation for column vote badges & composer ribbon.
+String modelShortBadge(ModelDef def) {
+  final id = def.id.toLowerCase();
+  final label = def.label;
+  if (id.contains('bolt')) return 'Bolt';
+  if (id.contains('super')) return 'Super';
+  if (id.contains('ultra')) return 'Ultra';
+  if (id.contains('nano') && id.contains('nemotron')) return 'Nano';
+  if (id.contains('lightning')) return 'Light';
+  if (id.contains('mistral')) return 'Mistral';
+  if (id.contains('minimax')) return 'MM3';
+  if (id.contains('glm')) return 'GLM';
+  if (id.contains('gpt-5-nano')) return 'GPT-5N';
+  if (id.contains('gemini-3-6')) return 'G3.6';
+  if (id.contains('grok')) return 'Grok';
+  if (id.contains('deepseek')) return 'DS-V3';
+  if (id.contains('qwen')) return 'Qwen';
+  if (id.contains('llama')) return 'Llama';
+  if (def.short.isNotEmpty && def.short.length <= 6) return def.short;
+  final parts = label.trim().split(RegExp(r'\s+'));
+  return parts.length > 1 ? parts.last : label;
+}
 
 /// One unique simplified latest-message takeaway paired with the models holding that position.
 class UniqueSummaryGroup {
@@ -11,9 +35,41 @@ class UniqueSummaryGroup {
 }
 
 /// Groups active [TickerItem] responses by unique simplified latest-message takeaway.
-/// Models that share an identical or near-identical takeaway share one header and list
-/// their clickable model chips directly beneath it.
-List<UniqueSummaryGroup> groupUniqueSummaries(List<TickerItem> items) {
+/// Uses the Consensus Summary Agent's objective `serverGroups` when available,
+/// sorting largest agreement first so the majority position sits prominently at column 0.
+List<UniqueSummaryGroup> groupUniqueSummaries(
+  List<TickerItem> items, {
+  List<List<String>> serverGroups = const [],
+  Map<String, String> serverSummaries = const {},
+}) {
+  if (items.isEmpty) return const [];
+  final byId = <String, TickerItem>{for (final it in items) it.modelDef.id: it};
+  final assigned = <String>{};
+  final result = <UniqueSummaryGroup>[];
+
+  if (serverGroups.isNotEmpty) {
+    for (final rawGroup in serverGroups) {
+      final matched = <TickerItem>[];
+      String? header;
+      for (final mid in rawGroup) {
+        final item = byId[mid];
+        if (item == null || !assigned.add(mid)) continue;
+        matched.add(item);
+        final candidate = (serverSummaries[mid] ?? item.summary).trim();
+        if ((header == null || header.isEmpty) && candidate.isNotEmpty) {
+          header = candidate;
+        }
+      }
+      if (matched.isNotEmpty) {
+        result.add(UniqueSummaryGroup(
+          summary: (header != null && header.isNotEmpty) ? header : 'Open conversation…',
+          items: matched,
+        ));
+      }
+    }
+  }
+
+  final remaining = [for (final it in items) if (!assigned.contains(it.modelDef.id)) it];
   final groups = <String, List<TickerItem>>{};
   final displaySummary = <String, String>{};
 
@@ -22,8 +78,8 @@ List<UniqueSummaryGroup> groupUniqueSummaries(List<TickerItem> items) {
     return lower.replaceAll(RegExp(r'[^a-z0-9 ]'), '').trim();
   }
 
-  for (final item in items) {
-    final raw = item.summary.trim();
+  for (final item in remaining) {
+    final raw = (serverSummaries[item.modelDef.id] ?? item.summary).trim();
     if (raw.isEmpty) {
       final pendingKey = '__pending_${item.modelDef.id}';
       displaySummary[pendingKey] = item.isStreaming ? 'Thinking…' : 'Open conversation…';
@@ -31,7 +87,6 @@ List<UniqueSummaryGroup> groupUniqueSummaries(List<TickerItem> items) {
       continue;
     }
     final norm = normalize(raw);
-    // Match exact normalized key or high prefix/token overlap (>=80%) so shared meanings merge cleanly.
     String? matchedKey;
     if (groups.containsKey(norm)) {
       matchedKey = norm;
@@ -56,62 +111,198 @@ List<UniqueSummaryGroup> groupUniqueSummaries(List<TickerItem> items) {
     (groups[key] ??= []).add(item);
   }
 
-  return [
-    for (final entry in groups.entries)
-      UniqueSummaryGroup(summary: displaySummary[entry.key]!, items: entry.value),
-  ];
+  for (final entry in groups.entries) {
+    result.add(UniqueSummaryGroup(summary: displaySummary[entry.key]!, items: entry.value));
+  }
+
+  result.sort((a, b) => b.items.length.compareTo(a.items.length));
+  return result;
 }
 
-/// New Ticker layout:
-/// - Unique simplified latest-message summary headers
-/// - Clickable colored full-name Model Vote Chips listed directly beneath each header
-/// - Vertical scroller handles >2–3 viewpoints seamlessly with zero numeric counts.
+/// Side-by-side columnar viewpoints on equal hierarchical footing:
+/// - High-contrast editorial `Consensus` badge pinned on the winning majority column
+/// - Ratio indicator (`3/6`, `2/6`) instead of raw counts
+/// - Interactive Group Selector Toggle (lit elevated vs dim recessed) syncing to composer ribbon
+/// - Color-coded short model badges beneath each summary header.
 class UniqueSummaryTicker extends StatelessWidget {
   final List<TickerItem> items;
+  final List<List<String>> serverGroups;
+  final Map<String, String> serverSummaries;
   final String? expandedModelId;
+  final Set<String> excludedGroupModelIds;
   final ValueChanged<String> onTapModelChip;
+  final ValueChanged<List<String>>? onToggleGroup;
+  final VoidCallback? onOpenConsensusMap;
   final bool compact;
   final bool edgeFade;
 
   const UniqueSummaryTicker({
     super.key,
     required this.items,
+    this.serverGroups = const [],
+    this.serverSummaries = const {},
     this.expandedModelId,
+    this.excludedGroupModelIds = const {},
     required this.onTapModelChip,
+    this.onToggleGroup,
+    this.onOpenConsensusMap,
     this.compact = false,
     this.edgeFade = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final groups = groupUniqueSummaries(items);
-    final list = ListView.separated(
-      shrinkWrap: true,
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: groups.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (_, i) {
-        final g = groups[i];
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    final groups = groupUniqueSummaries(
+      items,
+      serverGroups: serverGroups,
+      serverSummaries: serverSummaries,
+    );
+    if (groups.isEmpty) return const SizedBox.shrink();
+
+    final totalModels = items.length;
+    final hasAnyFinished = items.any((it) => it.summary.trim().isNotEmpty);
+
+    Widget buildColumn(int index, UniqueSummaryGroup g) {
+      final groupIds = [for (final it in g.items) it.modelDef.id];
+      final bool isGroupSelected = groupIds.any((id) => !excludedGroupModelIds.contains(id));
+      final bool isWinner = index == 0 && totalModels > 1 && hasAnyFinished;
+      final String ratioLabel = '${g.items.length}/$totalModels';
+
+      return AnimatedOpacity(
+        duration: VMotion.fast,
+        curve: Curves.easeOutCubic,
+        opacity: isGroupSelected ? 1.0 : 0.44,
+        child: AnimatedContainer(
+          duration: VMotion.fast,
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.fromLTRB(compact ? 7 : 9, 6, compact ? 7 : 9, 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: isGroupSelected ? const Color(0x16FFFFFF) : const Color(0x06000000),
+            border: Border.all(
+              color: isWinner && isGroupSelected
+                  ? const Color(0x42FFFFFF)
+                  : (isGroupSelected ? const Color(0x1EFFFFFF) : const Color(0x0FFFFFFF)),
+              width: isWinner ? 0.85 : 0.6,
+            ),
+            boxShadow: isGroupSelected
+                ? [
+                    BoxShadow(
+                      color: const Color(0x28000000),
+                      blurRadius: isWinner ? 14 : 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                g.summary,
-                style: VOneLine.rowStyle.copyWith(
-                  color: VColors.textPrimary,
-                  fontSize: compact ? 10.5 : 11.2,
-                  fontWeight: FontWeight.w500,
-                  height: 1.32,
+              // Column Top Meta: Winner editorial `Consensus` badge + ratio (`3/6`) + Group Selector Toggle
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  if (isWinner)
+                    VPress(
+                      onTap: onOpenConsensusMap,
+                      tooltip: 'View viewpoint map',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
+                        margin: const EdgeInsets.only(right: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A0A0D),
+                          borderRadius: BorderRadius.circular(VRadius.full),
+                          border: Border.all(color: const Color(0x99FFFFFF), width: 0.75),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x44FFFFFF), blurRadius: 8, spreadRadius: -1),
+                            BoxShadow(color: Color(0x99000000), blurRadius: 6, offset: Offset(0, 2)),
+                          ],
+                        ),
+                        child: Text(
+                          'Consensus',
+                          style: VType.geist(
+                            compact ? 8.8 : 9.4,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.15,
+                            letterSpacing: 0.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: isWinner ? const Color(0x28FFFFFF) : const Color(0x14FFFFFF),
+                      borderRadius: BorderRadius.circular(VRadius.full),
+                    ),
+                    child: Text(
+                      ratioLabel,
+                      style: VType.geist(
+                        compact ? 9.0 : 9.5,
+                        weight: FontWeight.w600,
+                        color: isWinner ? Colors.white : VColors.textSecondary,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (onToggleGroup != null)
+                    VPress(
+                      onTap: () => onToggleGroup!(groupIds),
+                      tooltip: isGroupSelected ? 'Exclude group from reply' : 'Include group in reply',
+                      child: AnimatedContainer(
+                        duration: VMotion.fast,
+                        width: 22,
+                        height: 14,
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(VRadius.full),
+                          color: isGroupSelected ? const Color(0xD9FFFFFF) : const Color(0x26FFFFFF),
+                          boxShadow: isGroupSelected
+                              ? const [BoxShadow(color: Color(0x66FFFFFF), blurRadius: 8)]
+                              : null,
+                        ),
+                        child: AnimatedAlign(
+                          duration: VMotion.fast,
+                          curve: Curves.easeOutCubic,
+                          alignment: isGroupSelected ? Alignment.centerRight : Alignment.centerLeft,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: isGroupSelected ? const Color(0xFF0A0A0D) : const Color(0x88FFFFFF),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              // Summary Header Text (scrolls cleanly inside column if lengthy)
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Text(
+                    g.summary,
+                    style: VOneLine.rowStyle.copyWith(
+                      color: isGroupSelected ? VColors.textPrimary : VColors.textSecondary,
+                      fontSize: compact ? 10.2 : 11.0,
+                      fontWeight: FontWeight.w500,
+                      height: 1.32,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 7),
+              // Colored Model Abbreviation Badges
               Wrap(
-                spacing: 5,
-                runSpacing: 5,
+                spacing: 4,
+                runSpacing: 4,
                 children: [
                   for (final item in g.items)
                     _ModelVoteChip(
@@ -124,15 +315,41 @@ class UniqueSummaryTicker extends StatelessWidget {
               ),
             ],
           ),
-        );
-      },
-    );
+        ),
+      );
+    }
 
-    if (!edgeFade) return list;
-    return EdgeFade(
-      fadeHeight: 12,
-      focus: FadeFocus.top,
-      child: list,
+    // Establish hierarchy across side-by-side columns; wrap cleanly into additional rows below (never scroll horizontally).
+    final int perRow = compact ? (groups.length <= 1 ? 1 : 2) : (groups.length <= 1 ? 1 : (groups.length == 3 ? 3 : 2));
+    final rowsList = <List<int>>[];
+    for (int i = 0; i < groups.length; i += perRow) {
+      rowsList.add([for (int j = i; j < i + perRow && j < groups.length; j++) j]);
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int r = 0; r < rowsList.length; r++) ...[
+          if (r > 0) const SizedBox(height: 6),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (int c = 0; c < rowsList[r].length; c++) ...[
+                  if (c > 0) const SizedBox(width: 6),
+                  Expanded(child: buildColumn(rowsList[r][c], groups[rowsList[r][c]])),
+                ],
+                if (rowsList[r].length < perRow)
+                  for (int pad = rowsList[r].length; pad < perRow; pad++) ...[
+                    const SizedBox(width: 6),
+                    const Spacer(),
+                  ],
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -152,44 +369,50 @@ class _ModelVoteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = item.modelDef.providerColor;
-    final labelColor = Color.lerp(VColors.textPrimary, accent, selected ? 0.55 : 0.25) ?? VColors.textPrimary;
+    final hue = item.modelDef.providerColor;
+    final badgeName = modelShortBadge(item.modelDef);
     return VPress(
       onTap: onTap,
       tooltip: item.modelDef.label,
       child: AnimatedContainer(
         duration: VMotion.fast,
         curve: Curves.easeOutCubic,
-        padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 8, vertical: compact ? 3 : 4),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 6.5 : 7.5, vertical: compact ? 3 : 3.5),
         decoration: BoxDecoration(
-          color: selected ? accent.withValues(alpha: 0.20) : accent.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(VRadius.full),
+          color: selected
+              ? Color.alphaBlend(hue.withValues(alpha: 0.36), const Color(0x55121622))
+              : Color.alphaBlend(hue.withValues(alpha: 0.16), const Color(0x38121622)),
           border: Border.all(
-            color: selected ? accent.withValues(alpha: 0.65) : accent.withValues(alpha: 0.26),
-            width: selected ? 0.9 : 0.6,
+            color: selected ? hue.withValues(alpha: 0.92) : hue.withValues(alpha: 0.45),
+            width: selected ? 1.0 : 0.65,
           ),
+          boxShadow: selected
+              ? [BoxShadow(color: hue.withValues(alpha: 0.38), blurRadius: 8, spreadRadius: -1)]
+              : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 6,
-              height: 6,
-              margin: const EdgeInsets.only(right: 5),
+              width: compact ? 5.5 : 6.5,
+              height: compact ? 5.5 : 6.5,
+              margin: const EdgeInsets.only(right: 4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: accent,
-                boxShadow: selected ? [BoxShadow(color: accent.withValues(alpha: 0.65), blurRadius: 5)] : null,
+                color: item.isStreaming ? hue.withValues(alpha: 0.72) : hue,
+                boxShadow: [BoxShadow(color: hue.withValues(alpha: 0.55), blurRadius: 5)],
               ),
             ),
-            Flexible(
-              child: Text(
-                item.modelDef.label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: VType.caption(color: labelColor, weight: selected ? FontWeight.w600 : FontWeight.w500)
-                    .copyWith(fontSize: compact ? 9.6 : 10.2, height: 1.15),
+            Text(
+              badgeName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VType.geist(
+                compact ? 9.5 : 10.2,
+                weight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: Colors.white,
+                height: 1.15,
               ),
             ),
           ],

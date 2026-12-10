@@ -50,13 +50,6 @@ class WallpaperTheme {
 class WallpaperCatalog {
   static const List<WallpaperTheme> freeThemes = [
     WallpaperTheme(
-      id: 'visionos_living_room',
-      name: 'VisionOS Spatial Room',
-      assetPath: 'https://collider-media.ebridavid.workers.dev/free/visionos_living_room.png',
-      creator: 'Apple Design Lab',
-      tier: 'Free Spatial Canvas',
-    ),
-    WallpaperTheme(
       id: 'starbridge',
       name: 'Star Bridge',
       assetPath: 'https://collider-media.ebridavid.workers.dev/free/starbridge.jpg',
@@ -96,6 +89,13 @@ class WallpaperCatalog {
       name: 'Neon City Still',
       assetPath: 'https://collider-media.ebridavid.workers.dev/free/neoncity.jpg',
       creator: 'Synthwave Matrix',
+      tier: 'Free Spatial Canvas',
+    ),
+    WallpaperTheme(
+      id: 'visionos_living_room',
+      name: 'VisionOS Spatial Room',
+      assetPath: 'https://collider-media.ebridavid.workers.dev/free/visionos_living_room.png',
+      creator: 'Apple Design Lab',
       tier: 'Free Spatial Canvas',
     ),
     WallpaperTheme(
@@ -145,5 +145,5 @@ class WallpaperCatalog {
 
 
 
-  static WallpaperTheme defaultTheme = freeThemes[1];
+  static WallpaperTheme defaultTheme = freeThemes[0];
 }

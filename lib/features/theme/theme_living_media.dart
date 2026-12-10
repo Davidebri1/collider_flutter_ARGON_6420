@@ -280,16 +280,22 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   }
 
   Future<void> _boot() async {
-    if (widget.theme.assetPath.isNotEmpty) {
+    final path = widget.theme.videoPath;
+    final hasVideo = widget.preferVideo && path != null && path.isNotEmpty;
+    if (!hasVideo && widget.theme.assetPath.isNotEmpty) {
       ThemeBlurCache.instance.ensureAllPresets(widget.theme.assetPath);
     }
-    final path = widget.theme.videoPath;
-    if (!widget.preferVideo || path == null || path.isEmpty) {
+    if (!hasVideo) {
       if (mounted) setState(() => _ready = false);
       return;
     }
-    if (widget.builderAmbient) {
-      _frames = LiveFrames(themeMediaUrl(path), width: 540, fps: 18, wantAmbient: true);
+    if (widget.builderAmbient || kIsWeb) {
+      _frames = LiveFrames(
+        themeMediaUrl(path),
+        width: 540,
+        fps: widget.builderAmbient ? 18 : 20,
+        wantAmbient: widget.builderAmbient,
+      );
       _follow();
       if (mounted) setState(() {});
       return;
@@ -331,74 +337,73 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
 
   @override
   Widget build(BuildContext context) {
+    final path = widget.theme.videoPath;
+    final hasVideo = widget.preferVideo && path != null && path.isNotEmpty;
     if (widget.builderAmbient) {
-      final posterFallback = CachedThemeSurface(
-        assetPath: widget.theme.assetPath,
-        preset: ThemeBlurPreset.ambient,
-        placeholder: const ColoredBox(color: Colors.black),
-      );
       final f = _frames;
-      if (f == null) return posterFallback;
-      return ValueListenableBuilder<ui.Image?>(
-        valueListenable: f.ambientFrame,
-        builder: (_, img, __) {
-          if (img != null) {
-            return RepaintBoundary(
-              child: BuilderAmbientFilter.wrapLowResAmbient(
-                RawImage(
-                  image: img,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  filterQuality: FilterQuality.low,
-                ),
-              ),
-            );
-          }
-          return posterFallback;
-        },
-      );
-    }
-    final f = _frames;
-    if (kIsWeb && f != null) {
+      if (f != null) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ValueListenableBuilder<ui.Image?>(
+              valueListenable: f.ambientFrame,
+              builder: (_, img, __) {
+                if (img != null) {
+                  return RepaintBoundary(
+                    child: BuilderAmbientFilter.wrapLowResAmbient(
+                      RawImage(
+                        image: img,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        filterQuality: FilterQuality.low,
+                      ),
+                    ),
+                  );
+                }
+                return const ColoredBox(color: Color(0xFF05070C));
+              },
+            ),
+            const IgnorePointer(child: ColoredBox(color: Color(0x78030508))),
+          ],
+        );
+      }
       return Stack(
         fit: StackFit.expand,
         children: [
-          ThemePosterImage(
-            theme: widget.theme,
-            filterQuality: FilterQuality.high,
-            adaptiveStageFit: true,
+          CachedThemeSurface(
+            assetPath: widget.theme.assetPath,
+            preset: ThemeBlurPreset.ambient,
+            placeholder: const ColoredBox(color: Colors.black),
           ),
-          ValueListenableBuilder<ui.Image?>(
-            valueListenable: f.frame,
-            builder: (_, img, __) {
-              if (img == null) return const SizedBox.shrink();
-              return NativeStageFrame(
-                image: img,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.high,
-                adaptiveStageFit: true,
-              );
-            },
-          ),
+          const IgnorePointer(child: ColoredBox(color: Color(0x78030508))),
         ],
+      );
+    }
+    final f = _frames;
+    if (kIsWeb && hasVideo && f != null) {
+      return ValueListenableBuilder<ui.Image?>(
+        valueListenable: f.frame,
+        builder: (_, img, __) {
+          if (img == null) return const ColoredBox(color: Color(0xFF05070C));
+          return NativeStageFrame(
+            image: img,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.high,
+            adaptiveStageFit: false,
+          );
+        },
       );
     }
     final c = _controller;
     if (_ready && c != null && c.value.isInitialized) {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          ThemePosterImage(theme: widget.theme, filterQuality: FilterQuality.high, adaptiveStageFit: true),
-          FittedBox(
-            fit: BoxFit.contain,
-            clipBehavior: Clip.hardEdge,
-            child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
-          ),
-        ],
+      return FittedBox(
+        fit: BoxFit.fill,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
       );
     }
-    return ThemePosterImage(theme: widget.theme, filterQuality: FilterQuality.high, adaptiveStageFit: true);
+    return ThemePosterImage(theme: widget.theme, fit: BoxFit.fill, filterQuality: FilterQuality.high, adaptiveStageFit: false);
   }
 }
 

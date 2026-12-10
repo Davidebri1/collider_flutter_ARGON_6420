@@ -149,6 +149,44 @@ class VType {
   static TextStyle _t(double size, FontWeight w, Color c, double h, {double spacing = -0.1}) =>
       GoogleFonts.publicSans(fontSize: size, fontWeight: w, color: c, height: h, letterSpacing: spacing);
 
+  /// Thumbnail & artwork badge/display face (Geist).
+  static TextStyle geist(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color color = VColors.textPrimary,
+    double height = 1.2,
+    double letterSpacing = -0.2,
+    List<Shadow>? shadows,
+  }) =>
+      TextStyle(
+        fontFamily: 'Geist',
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: height,
+        letterSpacing: letterSpacing,
+        shadows: shadows,
+      );
+
+  /// Editorial display serif (Fraunces) for bottom-left wallpaper/theme titles.
+  static TextStyle fraunces(
+    double size, {
+    FontWeight weight = FontWeight.w500,
+    Color color = VColors.textPrimary,
+    double height = 1.14,
+    double letterSpacing = -0.35,
+    List<Shadow>? shadows,
+  }) =>
+      TextStyle(
+        fontFamily: 'Fraunces',
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: height,
+        letterSpacing: letterSpacing,
+        shadows: shadows,
+      );
+
   /// Hierarchy 1: Hero Display
   static TextStyle display({Color color = VColors.textPrimary}) => _t(displaySm, FontWeight.w700, color, tight, spacing: -0.3);
 
