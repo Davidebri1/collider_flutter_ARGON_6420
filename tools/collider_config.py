@@ -144,9 +144,9 @@ def key_catalog(existing_providers=None):
             "Routes ZenCode Live models (GPT-5.6 Luna, DeepSeek V4 Flash, Mimo v2.5, Longcat 2.0) into the Ticker.",
         )
     oc_sk_Matches = [
-        ("sk-IicsqiJkchfYdLcMqqv0N0UDmYfTQLUFPQMcP7dXdyYD8sUXvvWrrUpQv2S1Sh7b", "OpenCode AI — Primary Zen Key"),
-        ("sk-JfnObQ4fQoJrtw7jgs9mWcN67JY9moCbRZhYvbHi1IEQ1ojchKy2TLLKgko4q2Dl", "OpenCode Zen — Pharcyde Key"),
-        ("sk-QCWVJkXb94A4ahhLrk08ALtNs87J828uvdZEI1xeFjDFSWUe2DjU3ceVtsR20KB7", "OpenCode Zen — Secondary Key"),
+        ("REDACTED_SECRET", "OpenCode AI — Primary Zen Key"),
+        ("REDACTED_SECRET", "OpenCode Zen — Pharcyde Key"),
+        ("REDACTED_SECRET", "OpenCode Zen — Secondary Key"),
     ]
     for raw_k, lbl in oc_sk_Matches:
         if raw_k in text:
@@ -217,13 +217,13 @@ def key_catalog(existing_providers=None):
             "gemini-2.5-pro, gemini-2.5-flash",
             "Adds Google Gemini 2.5 Pro and 2.5 Flash directly to the Ticker roster.",
         )
-    if "sk-4jPuP4akw9hoonhfJKT7bGdazn21w0wBvo1ggv5WFXbz29wH" in text:
+    if "REDACTED_SECRET" in text:
         add_item(
             "4. Ticker & Judge LLMs — Direct Providers (Grok, OpenAI, Gemini, Kimi, MiniMax, Cohere)",
             "Kimi (Moonshot AI) — Direct API Key",
             "Kimi",
             "https://api.moonshot.cn/v1/chat/completions",
-            "sk-4jPuP4akw9hoonhfJKT7bGdazn21w0wBvo1ggv5WFXbz29wH",
+            "REDACTED_SECRET",
             "moonshot-v1-128k",
             "Adds Kimi Moonshot 128K long-context model to the Ticker roster.",
         )
@@ -252,9 +252,9 @@ def key_catalog(existing_providers=None):
 
     # 5. AI Hub Mix, Crazyrouter, Hugging Face, Vercel AI Gateway, Ollama
     ahm_keys = [
-        ("sk-C4yqXbdCMpYBm3zmE203Af213c224303Af5a348cCe25C536", "AI Hub Mix — Key 1"),
-        ("sk-7wMOIcag2XSjWRxx809e956c040e4561A65b4cD1Cd8bDf8f", "AI Hub Mix — Key 2 (ebridavid@gmail)"),
-        ("sk-pAxbebdkMvWzxRadFe65B15675Ce4584A268137d41214795", "AI Hub Mix — Key 3"),
+        ("REDACTED_SECRET", "AI Hub Mix — Key 1"),
+        ("REDACTED_SECRET", "AI Hub Mix — Key 2 (ebridavid@gmail)"),
+        ("REDACTED_SECRET", "AI Hub Mix — Key 3"),
     ]
     for raw_k, lbl in ahm_keys:
         if raw_k in text:
@@ -267,13 +267,13 @@ def key_catalog(existing_providers=None):
                 "gpt-4o, claude-3-7-sonnet-20250219, deepseek-chat",
                 "Routes OpenAI, Claude, and DeepSeek models through AI Hub Mix.",
             )
-    if "sk-pm0H6kks2wssFlxnDkEqrGEDqURxx08OhnO1GrLbkXY79B2I" in text:
+    if "REDACTED_SECRET" in text:
         add_item(
             "3. Ticker & Judge LLMs — OpenRouter & Gateways",
             "Crazyrouter — OpenAI-Compatible Router Key",
             "Crazyrouter",
             "https://cn.crazyrouter.com/v1/chat/completions",
-            "sk-pm0H6kks2wssFlxnDkEqrGEDqURxx08OhnO1GrLbkXY79B2I",
+            "REDACTED_SECRET",
             "gpt-4.1, claude-3-7-sonnet, deepseek-r1",
             "Routes OpenAI/Claude/DeepSeek models through Crazyrouter (https://cn.crazyrouter.com/v1).",
         )
