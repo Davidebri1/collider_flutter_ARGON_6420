@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../models/theme_def.dart';
 import '../vision/vision_tokens.dart';
 import 'theme_media_bundle.dart';
+import 'package:flutter/foundation.dart';
 
 enum ThemeBlurPreset {
   poster,

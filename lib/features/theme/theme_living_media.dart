@@ -6,6 +6,7 @@ import '../../models/theme_def.dart';
 import '../../core/media/live_frames.dart';
 import '../../core/media/theme_blur_cache.dart';
 import '../../core/media/media_blur.dart';
+import 'package:flutter/foundation.dart';
 
 /// Renders a decoded [ui.Image] at native sharpness: fits completely without cropping when
 /// aspect ratios diverge, seamlessly blending into an optical atmospheric extension fill so the
