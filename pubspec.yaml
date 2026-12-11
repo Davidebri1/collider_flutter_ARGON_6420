@@ -35,7 +35,8 @@ dependencies:
   in_app_purchase: ^3.2.0
   material_ui: ^1.0.0
   cupertino_ui: ^1.0.0
-  device_preview: ^3.0.0
+  device_preview:
+    path: third_party/device_preview
   appflowy_board: ^0.1.2
   multi_split_view: ^3.6.2
   shadcn_ui: ^0.58.0
