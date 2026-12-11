@@ -26,7 +26,7 @@ It binds the `localhost_port` saved in `data/collider_config.json` (37418 here) 
 | Route | What |
 | --- | --- |
 | `/` | `build/web` — the app |
-| `/api/themes` | the premium theme catalog (~115 KB of JSON) |
+| `/api/themes` | the premium theme catalogue, linked from the `collider-themes` R2 bucket |
 | `/api/models` | the model roster and provider status |
 | `/api/history` | job snapshots: per-model essences and consensus results |
 | `/api/phone` | the outside link (local requests only) |
@@ -52,7 +52,7 @@ npx -y wrangler@4 deploy
 | Piece | Where |
 | --- | --- |
 | Worker source | `worker/src/index.js` |
-| Theme catalog | `worker/themes.json`, served by `/api/themes` |
+| Theme catalogue | the `catalog.json` object in the `collider-themes` R2 bucket, linked by `/api/themes` |
 | Static app | `build/web` via `[assets]` in `wrangler.toml` |
 | State | KV `STATE` (`ef855140e2154c7b91fd21bfc34f78f0`) |
 | Provider keys | secret `PROVIDERS_JSON` |

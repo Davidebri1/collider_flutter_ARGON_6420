@@ -1,6 +1,5 @@
 // Collider ARGON 6420 on Cloudflare Workers + Assets: permanent 24/7 live cloud host.
 // Serves the Flutter web app, /config, /dashboard.html, and all /api/* endpoints from one origin.
-import themesCache from "../themes.json";
 import formBundle from "../form.json";
 
 const DEFAULT_ROSTER = [
@@ -600,24 +599,6 @@ function edge(url) {
   return u;
 }
 
-function themeList() {
-  const counts = {};
-  const numerals = ["", " II", " III", " IV", " V"];
-  return (themesCache || []).map((t) => {
-    const base = String(t.name || "").replace(/\s+(II|III|IV|V)$/, "").trim();
-    const idx = counts[base] || 0;
-    counts[base] = idx + 1;
-    const suffix = idx < numerals.length ? numerals[idx] : ` ${idx + 1}`;
-    return {
-      ...t,
-      name: base + suffix,
-      video: edge(t.video),
-      poster: edge(t.poster),
-      tracks: (t.tracks || []).map((s) => ({ ...s, url: edge(s.url) })),
-    };
-  });
-}
-
 function describeModels(cfg) {
   const provs = (cfg.providers || []).map(normalizeProvider);
   return {
@@ -979,7 +960,39 @@ export default {
     // ---- API ----
     if (path === "/api/whoami") return json({ root: "cloudflare-argon-6420", port: 443 });
     if (path === "/api/phone") return json({ link: url.origin, qr: "" });
-    if (path === "/api/themes") return json(themeList());
+    // The market's catalogue is not in this worker. mavis (2026-12-10).
+//
+// The chain, one hop per line:
+//   app  ->  GET /api/themes on this origin
+//        ->  this worker (a link; it holds no catalogue)
+//        ->  the catalog.json object in the collider-themes R2 bucket
+//
+// The bucket is the catalogue: publishing new wallpapers is an upload into the bucket,
+// not a change to any build.
+//
+// Two doors to the same object. The bucket's own public address is asked first; the
+// catalogue worker is the second door (a Worker cannot reach a sibling Worker on the same
+// account over workers.dev - it gets a 404 - so the bucket address is the one that always works).
+async function loadThemes() {
+  for (const url of [
+    "https://pub-6263d41408f145baa5b058378744d787.r2.dev/catalog.json",
+    "https://collider-themes.ebridavid.workers.dev/catalog.json",
+  ]) {
+    try {
+      const r = await fetch(url, {
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (r.ok) {
+        const list = await r.json();
+        if (Array.isArray(list) && list.length) return list;
+      }
+    } catch (_) {}
+  }
+  return [];
+}
+
+if (path === "/api/themes") return json(await loadThemes());
     if (path === "/api/models") {
       const cfg = await loadLiveConfig(env);
       return json(describeModels(cfg));
