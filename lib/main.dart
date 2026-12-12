@@ -170,6 +170,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   late Map<String, List<ConversationHistorySession>> _localHistorySessions;
   late List<BrowserTab> _browserTabs;
 
+  bool _smartGenVisited = false;
   String _smartGenView = 'boards';
   int _smartGenNewCardTrigger = 0;
   String _smartGenBoardType = 'kanban';
@@ -1450,6 +1451,12 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     ThemeBlurCache.instance.setActiveTheme(_currentTheme);
     }
     final desktopSurfaceLeft = isMobile ? 0.0 : (_isMobileSideNavOpen ? 340.0 : 0.0);
+    if (_activeDrawer == 'smartgen') _smartGenVisited = true;
+    // The Premium Market owns its intentional live ambient preview; all
+    // other durable Apps surfaces freeze the living wallpaper in place.
+    final freezeWallpaper = _browserOpen || const {
+      'smartgen', 'market', 'files', 'documents', 'themes',
+    }.contains(_activeDrawer);
 
     return Scaffold(
       body: Stack(
@@ -1460,8 +1467,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             child: RepaintBoundary(
               child: ThemeLivingBackdrop(
                 theme: _currentTheme,
-                preferVideo: _liveVideoWallpaper || _activeDrawer == 'themes' || _activeDrawer == 'premium',
+                preferVideo: _liveVideoWallpaper || _activeDrawer == 'premium',
                 builderAmbient: _activeDrawer == 'premium',
+                freezeForSurface: freezeWallpaper,
               ),
             ),
           ),
@@ -1470,7 +1478,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           Builder(
             builder: (context) {
               final insets = MediaQuery.viewInsetsOf(context).bottom;
-              final isKeyboardActive = insets > 0 || _isInputFocused;
+              final isKeyboardActive = !freezeWallpaper && _activeDrawer == null &&
+                  (insets > 0 || _isInputFocused);
               return IgnorePointer(
                 child: TweenAnimationBuilder<double>(
                   duration: const Duration(milliseconds: 260),
@@ -1718,7 +1727,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 duration: const Duration(milliseconds: 220),
                 reverseDuration: const Duration(milliseconds: 180),
                 child: const {'smartgen', 'market', 'files', 'documents'}.contains(_activeDrawer)
-                    ? const VScrim(key: ValueKey('drawer-scrim-on'))
+                    ? const VScrim(key: ValueKey('drawer-scrim-on'), blur: false)
                     : const SizedBox.shrink(key: ValueKey('drawer-scrim-off')),
               ),
             ),
@@ -1824,31 +1833,48 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               ),
             ),
 
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 72,
-            child: IgnorePointer(
-              ignoring: _activeDrawer != 'smartgen',
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                reverseDuration: const Duration(milliseconds: 180),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _activeDrawer == 'smartgen'
-                    ? SmartGenMemexPane(
-                        key: const ValueKey('drawer-smartgen'),
-                        onClose: () => _requestSwitchSurface(null),
-                        isPro: true,
-                        isElite: true,
-                        externalSearchQuery: _smartGenSearchQuery,
-                        externalHighlightCardId: _smartGenHighlightCardId,
-                      )
-                    : const SizedBox.shrink(key: ValueKey('drawer-smartgen-off')),
+          // Mount once on first use; preserve Memex navigation and drafts
+          // when the user returns to the living Home surface.
+          if (_smartGenVisited)
+            Positioned.fill(
+              bottom: 82,
+              child: Visibility(
+                visible: _activeDrawer == 'smartgen',
+                maintainState: true,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => MediaQuery(
+                              data: MediaQuery.of(context).copyWith(
+                                size: constraints.biggest,
+                                padding: EdgeInsets.zero,
+                                viewPadding: EdgeInsets.zero,
+                                viewInsets: EdgeInsets.zero,
+                              ),
+                              child: SmartGenMemexPane(
+                                key: const ValueKey('drawer-smartgen'),
+                                onClose: () => _requestSwitchSurface(null),
+                                isPro: true,
+                                isElite: true,
+                                externalSearchQuery: _smartGenSearchQuery,
+                                externalHighlightCardId: _smartGenHighlightCardId,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
 
           Positioned(
             left: desktopSurfaceLeft,
@@ -1975,15 +2001,6 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             ),
           ),
 
-          if (_browserOpen)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CachedThemeSurface(
-                  assetPath: _currentTheme.assetPath,
-                  preset: ThemeBlurPreset.scrim,
-                ),
-              ),
-            ),
 
           // ================= PLANE 3: CONTEXTUAL SIDE NAV =================
           if (isMobile) ...[
