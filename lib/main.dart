@@ -1452,6 +1452,11 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     }
     final desktopSurfaceLeft = isMobile ? 0.0 : (_isMobileSideNavOpen ? 340.0 : 0.0);
     if (_activeDrawer == 'smartgen') _smartGenVisited = true;
+    // The Premium Market owns its intentional live ambient preview; all
+    // other durable Apps surfaces freeze the living wallpaper in place.
+    final freezeWallpaper = _browserOpen || const {
+      'smartgen', 'market', 'files', 'documents', 'themes',
+    }.contains(_activeDrawer);
 
     return Scaffold(
       body: Stack(
@@ -1462,8 +1467,9 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             child: RepaintBoundary(
               child: ThemeLivingBackdrop(
                 theme: _currentTheme,
-                preferVideo: _liveVideoWallpaper || _activeDrawer == 'themes' || _activeDrawer == 'premium',
+                preferVideo: _liveVideoWallpaper || _activeDrawer == 'premium',
                 builderAmbient: _activeDrawer == 'premium',
+                freezeForSurface: freezeWallpaper,
               ),
             ),
           ),
@@ -1472,7 +1478,8 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
           Builder(
             builder: (context) {
               final insets = MediaQuery.viewInsetsOf(context).bottom;
-              final isKeyboardActive = insets > 0 || _isInputFocused;
+              final isKeyboardActive = !freezeWallpaper && _activeDrawer == null &&
+                  (insets > 0 || _isInputFocused);
               return IgnorePointer(
                 child: TweenAnimationBuilder<double>(
                   duration: const Duration(milliseconds: 260),
@@ -1720,7 +1727,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
                 duration: const Duration(milliseconds: 220),
                 reverseDuration: const Duration(milliseconds: 180),
                 child: const {'smartgen', 'market', 'files', 'documents'}.contains(_activeDrawer)
-                    ? const VScrim(key: ValueKey('drawer-scrim-on'))
+                    ? const VScrim(key: ValueKey('drawer-scrim-on'), blur: false)
                     : const SizedBox.shrink(key: ValueKey('drawer-scrim-off')),
               ),
             ),
@@ -1994,15 +2001,6 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
             ),
           ),
 
-          if (_browserOpen)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CachedThemeSurface(
-                  assetPath: _currentTheme.assetPath,
-                  preset: ThemeBlurPreset.scrim,
-                ),
-              ),
-            ),
 
           // ================= PLANE 3: CONTEXTUAL SIDE NAV =================
           if (isMobile) ...[
