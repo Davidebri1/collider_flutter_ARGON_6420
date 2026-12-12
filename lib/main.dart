@@ -170,6 +170,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
   late Map<String, List<ConversationHistorySession>> _localHistorySessions;
   late List<BrowserTab> _browserTabs;
 
+  bool _smartGenVisited = false;
   String _smartGenView = 'boards';
   int _smartGenNewCardTrigger = 0;
   String _smartGenBoardType = 'kanban';
@@ -1450,6 +1451,7 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
     ThemeBlurCache.instance.setActiveTheme(_currentTheme);
     }
     final desktopSurfaceLeft = isMobile ? 0.0 : (_isMobileSideNavOpen ? 340.0 : 0.0);
+    if (_activeDrawer == 'smartgen') _smartGenVisited = true;
 
     return Scaffold(
       body: Stack(
@@ -1824,31 +1826,48 @@ class _ColliderHomeScreenState extends State<ColliderHomeScreen> {
               ),
             ),
 
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: 72,
-            child: IgnorePointer(
-              ignoring: _activeDrawer != 'smartgen',
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                reverseDuration: const Duration(milliseconds: 180),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: _activeDrawer == 'smartgen'
-                    ? SmartGenMemexPane(
-                        key: const ValueKey('drawer-smartgen'),
-                        onClose: () => _requestSwitchSurface(null),
-                        isPro: true,
-                        isElite: true,
-                        externalSearchQuery: _smartGenSearchQuery,
-                        externalHighlightCardId: _smartGenHighlightCardId,
-                      )
-                    : const SizedBox.shrink(key: ValueKey('drawer-smartgen-off')),
+          // Mount once on first use; preserve Memex navigation and drafts
+          // when the user returns to the living Home surface.
+          if (_smartGenVisited)
+            Positioned.fill(
+              bottom: 82,
+              child: Visibility(
+                visible: _activeDrawer == 'smartgen',
+                maintainState: true,
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => MediaQuery(
+                              data: MediaQuery.of(context).copyWith(
+                                size: constraints.biggest,
+                                padding: EdgeInsets.zero,
+                                viewPadding: EdgeInsets.zero,
+                                viewInsets: EdgeInsets.zero,
+                              ),
+                              child: SmartGenMemexPane(
+                                key: const ValueKey('drawer-smartgen'),
+                                onClose: () => _requestSwitchSurface(null),
+                                isPro: true,
+                                isElite: true,
+                                externalSearchQuery: _smartGenSearchQuery,
+                                externalHighlightCardId: _smartGenHighlightCardId,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
 
           Positioned(
             left: desktopSurfaceLeft,
