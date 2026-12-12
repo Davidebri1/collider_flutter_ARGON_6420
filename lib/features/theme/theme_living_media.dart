@@ -218,12 +218,15 @@ class ThemeLivingBackdrop extends StatefulWidget {
   final bool preferVideo;
   /// The Premium Theme Market's background (SimpleBackgroundVideo.tsx).
   final bool builderAmbient;
+  /// Host surface lifecycle override; null preserves the standalone media setting.
+  final bool? freezeForSurface;
 
   const ThemeLivingBackdrop({
     super.key,
     required this.theme,
     this.preferVideo = true,
     this.builderAmbient = false,
+    this.freezeForSurface,
   });
 
   @override
@@ -240,6 +243,10 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   VideoPlayerController? _controller;
   LiveFrames? _frames;
   bool _ready = false;
+
+  bool get _blurred => widget.freezeForSurface ?? MediaBlur.enabled.value;
+  bool get _shouldPlay => !_blurred &&
+      (!widget.builderAmbient || PremiumAmbient.playing.value);
 
   @override
   void initState() {
@@ -258,6 +265,8 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
         old.builderAmbient != widget.builderAmbient) {
       _detachCurrent(wasAmbient: old.builderAmbient, disposePoolIfPoster: !widget.preferVideo);
       _boot();
+    } else if (old.freezeForSurface != widget.freezeForSurface) {
+      _applyBlurState();
     }
   }
 
@@ -276,28 +285,20 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
   }
 
   void _follow() {
-    final f = _frames;
-    if (f == null) return;
-    final shouldPlay = PremiumAmbient.playing.value && !MediaBlur.enabled.value;
-    shouldPlay ? f.play() : f.pause();
+    _applyBlurState();
   }
 
-  /// Blur is a switch, not a layer: when it is on the wallpaper stops being processed
-  /// and the last frame becomes a still snapshot that one blur pass is drawn over.
+  // Freeze the actual decoder, retaining the last frame for the optical blur.
   void _applyBlurState() {
-    final blurred = MediaBlur.enabled.value;
     final f = _frames;
     if (f != null) {
-      blurred ? f.pause() : f.play();
-      return;
+      _shouldPlay ? f.play() : f.pause();
     }
     final c = _controller;
-    if (c == null) return;
-    if (blurred) {
-      c.pause();
-    } else if (c.value.isInitialized) {
-      c.play();
+    if (c != null && c.value.isInitialized) {
+      _shouldPlay ? c.play() : c.pause();
     }
+    if (mounted) setState(() {});
   }
 
   Future<void> _boot() async {
@@ -327,7 +328,7 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
         _videoPool[path] = existing;
         _controller = existing;
         _ready = true;
-        existing.play();
+        _applyBlurState();
         if (mounted) setState(() {});
         return;
       }
@@ -340,7 +341,15 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
       await c.initialize();
       await c.setLooping(true);
       await c.setVolume(0);
-      await c.play();
+      if (!mounted || _controller != c) {
+        await c.dispose();
+        return;
+      }
+      if (_shouldPlay) {
+        await c.play();
+      } else {
+        await c.pause();
+      }
       _videoPool[path] = c;
       if (mounted && _controller == c) setState(() => _ready = true);
     } catch (e) {
@@ -416,7 +425,7 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
           );
           // Blur is a switch, not a layer: the frames are paused, so this is one
           // blur pass over a still snapshot and nothing keeps decoding.
-          if (!MediaBlur.enabled.value) return stage;
+          if (!_blurred) return stage;
           return RepaintBoundary(
             child: ImageFiltered(
               imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
@@ -433,7 +442,7 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
         clipBehavior: Clip.hardEdge,
         child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)),
       );
-      if (!MediaBlur.enabled.value) return vid;
+      if (!_blurred) return vid;
       return RepaintBoundary(
         child: ImageFiltered(
           imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
@@ -441,7 +450,12 @@ class _ThemeLivingBackdropState extends State<ThemeLivingBackdrop> {
         ),
       );
     }
-    return ThemePosterImage(theme: widget.theme, fit: BoxFit.fill, filterQuality: FilterQuality.high, adaptiveStageFit: false);
+    final poster = ThemePosterImage(theme: widget.theme, fit: BoxFit.fill, filterQuality: FilterQuality.high, adaptiveStageFit: false);
+    if (!_blurred) return poster;
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18, tileMode: TileMode.clamp),
+      child: poster,
+    );
   }
 }
 
