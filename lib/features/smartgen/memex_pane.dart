@@ -69,6 +69,18 @@ class _SmartGenMemexPaneState extends State<SmartGenMemexPane> {
   _PanePhase _phase = _PanePhase.loading;
   String _errorDetail = '';
 
+  // The nested navigator belongs to the mounted pane, not to a build pass.
+  late final _router = createAppRouter(
+    rootNavigatorKey,
+    () => RootShell(key: rootShellKey),
+  );
+
+  @override
+  void dispose() {
+    if (_phase == _PanePhase.ready) _router.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -109,10 +121,7 @@ class _SmartGenMemexPaneState extends State<SmartGenMemexPane> {
       _PanePhase.ready => MultiProvider(
           providers: dependencyProviders,
           child: MemexApp(
-            router: createAppRouter(
-              rootNavigatorKey,
-              () => RootShell(key: rootShellKey),
-            ),
+            router: _router,
           ),
         ),
     };
